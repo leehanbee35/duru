@@ -319,16 +319,6 @@ textarea.textbox { resize: vertical; min-height: 48px; line-height: 1.5; }
 .token .v { color: var(--color-text-muted); font-size: var(--text-xs); }
 
 /* ───────────── 홈 (개요) ───────────── */
-.home { max-width: 1100px; margin: 0 auto; padding: var(--space-8) var(--space-6) 80px; }
-.home h1 { font-size: 34px; letter-spacing: -0.02em; margin-bottom: var(--space-3); }
-.home .lead { color: var(--color-text-muted); font-size: var(--text-l); margin-bottom: var(--space-8); }
-.home-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); margin-bottom: var(--space-8); }
-.home-card { display: block; text-decoration: none; padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-l); background: var(--color-surface); }
-.home-card:hover { border-color: var(--color-border-strong); }
-.home-card .n { font-weight: 700; font-size: var(--text-l); margin-bottom: 6px; }
-.home-card .d { color: var(--color-text-muted); font-size: var(--text-s); }
-.home h2 { font-size: var(--text-xl); margin: var(--space-8) 0 var(--space-4); }
-.home .note { margin-top: var(--space-4); color: var(--color-text); line-height: 1.7; }
 
 /* ───────────── 미리보기 · 검증 ───────────── */
 .preview-stage { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-l); padding: var(--space-6); min-height: 420px; }
@@ -383,5 +373,5 @@ textarea.textbox { resize: vertical; min-height: 48px; line-height: 1.5; }
   .workspace, .workspace.no-aside, .workspace.no-side { grid-template-columns: 1fr; }
   .side { border-right: 0; border-bottom: 1px solid var(--color-border); }
   .aside { border-left: 0; border-top: 1px solid var(--color-border); }
-  .board, .panel-grid.c3, .home-cards { grid-template-columns: 1fr; }
+  .board, .panel-grid.c3 { grid-template-columns: 1fr; }
 }

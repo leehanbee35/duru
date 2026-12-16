@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppHeader } from './components/Layout';
 import { ProjectProvider } from './store/ProjectContext';
-import HomePage from './pages/HomePage';
 import BasePage from './pages/BasePage';
 import ScenarioMapPage from './pages/plan/ScenarioMapPage';
 import EntityPage from './pages/plan/EntityPage';
@@ -23,7 +22,7 @@ export default function App() {
       <div className="app">
         <AppHeader />
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<Navigate to="/plan/base" replace />} />
 
           {/* 기획 · 업무 단위 */}
           <Route path="/plan" element={<Navigate to="/plan/base" replace />} />
@@ -50,7 +49,7 @@ export default function App() {
           <Route path="/design" element={<DesignPage />} />
           <Route path="/preview" element={<PreviewPage />} />
           <Route path="/package" element={<PackagePage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/plan/base" replace />} />
         </Routes>
       </div>
     </ProjectProvider>

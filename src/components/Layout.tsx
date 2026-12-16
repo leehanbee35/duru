@@ -20,7 +20,7 @@ export function AppHeader() {
 
   return (
     <header className="app-header">
-      <Link to="/" className="brand">
+      <Link to="/plan/base" className="brand">
         UIUX 제작 솔루션
       </Link>
       <button type="button" className="project-select" title="프로젝트 전환">

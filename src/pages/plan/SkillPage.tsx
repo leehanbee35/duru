@@ -95,7 +95,7 @@ export default function SkillPage() {
       />
       <PageDetail>
         <h4>예상 화면</h4>
-        <div className="legend">우측 라이브 미리보기에서 발화 예시를 고르면 이 스킬이 만드는 화면이 보여요. <Link to={`/preview?scenario=${skill.scenarioId}`}>미리보기 · 검증에서 크게 보기 →</Link></div>
+        <div className="legend">우측 라이브 미리보기에서 발화 예시를 고르면 이 스킬이 만드는 화면이 보여요. <Link to={`/plan/evals?scenario=${skill.scenarioId}`}>평가 시나리오에서 실행 · 판정 →</Link></div>
 
         <h4>평가 시나리오</h4>
         <div>{skillEvals.length}개 연결 · 마지막 실행: {lastRun}</div>

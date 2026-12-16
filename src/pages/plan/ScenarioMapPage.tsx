@@ -112,8 +112,8 @@ export default function ScenarioMapPage() {
       )}
 
       <p className="legend" style={{ marginTop: 20 }}>
-        시나리오는 "사용자가 실제로 하는 요청"이에요. 각 시나리오는 엔티티(대상) 하나와 스킬(절차) 하나에 연결되고, 미리보기 · 검증에서 발화 예시별로 화면을 생성해 확인해요.{' '}
-        <Link to="/preview">미리보기 · 검증 열기 →</Link>
+        시나리오는 "사용자가 실제로 하는 요청"이에요. 각 시나리오는 엔티티(대상) 하나와 스킬(절차) 하나에 연결되고, 평가 시나리오에서 발화 예시별로 화면을 생성해 확인해요.{' '}
+        <Link to="/plan/evals">평가 시나리오 열기 →</Link>
       </p>
     </Workspace>
   );

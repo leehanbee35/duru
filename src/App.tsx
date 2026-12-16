@@ -13,7 +13,6 @@ import FlowPage from './pages/page/FlowPage';
 import ScreenDefPage from './pages/page/ScreenDefPage';
 import QaPage from './pages/page/QaPage';
 import DesignPage from './pages/DesignPage';
-import PreviewPage from './pages/PreviewPage';
 import PackagePage from './pages/PackagePage';
 
 export default function App() {
@@ -47,7 +46,6 @@ export default function App() {
           <Route path="/page/qa" element={<QaPage />} />
 
           <Route path="/design" element={<DesignPage />} />
-          <Route path="/preview" element={<PreviewPage />} />
           <Route path="/package" element={<PackagePage />} />
           <Route path="*" element={<Navigate to="/plan/base" replace />} />
         </Routes>

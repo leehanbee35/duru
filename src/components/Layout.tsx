@@ -14,7 +14,6 @@ export function AppHeader() {
   const tabs = [
     { to: '/plan/base', label: '기획', active: isPlan },
     { to: '/design', label: '디자인', active: pathname.startsWith('/design') },
-    { to: '/preview', label: '미리보기 · 검증', active: pathname.startsWith('/preview') },
     { to: '/package', label: '자산 패키지', active: pathname.startsWith('/package') },
   ];
 

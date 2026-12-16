@@ -41,6 +41,7 @@ interface ProjectState {
   updatePolicyApply: (policyId: string, key: 'agentNotice' | 'systemEnforce', value: boolean) => void;
   resolveSuggestion: (id: string, result: '추가' | '무시') => void;
   runEvals: (ids: string[]) => void;
+  setEvalResult: (id: string, result: EvalCase['result']) => void;
   markDirty: () => void;
 }
 
@@ -100,6 +101,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setResolved((r) => ({ ...r, [id]: result }));
   }, []);
 
+  const setEvalResult = useCallback((id: string, result: EvalCase['result']) => {
+    setEvals((list) => list.map((e) => (e.id === id ? { ...e, result } : e)));
+  }, []);
+
   const runEvals = useCallback((ids: string[]) => {
     setEvals((list) =>
       list.map((e) => {
@@ -117,9 +122,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     () => ({
       version, dirty, scenarios, entities, policies, skills, screens, flows, evals, permissions, customerAssets,
       projectName: project.name, resolved,
-      save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, markDirty,
+      save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty,
     }),
-    [version, dirty, scenarios, entities, policies, skills, screens, flows, evals, resolved, save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, markDirty],
+    [version, dirty, scenarios, entities, policies, skills, screens, flows, evals, resolved, save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

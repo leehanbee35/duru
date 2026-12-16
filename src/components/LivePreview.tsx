@@ -108,7 +108,7 @@ export function LivePreview() {
 
       <div className="live-foot">
         <span className="legend">적용: 엔티티 결재 · {financePolicy?.id} ({financePolicy?.condition.value}) · 권한 {current.role}</span>
-        <Link to={`/preview?case=${current.id}`}><Button size="sm">크게 보기</Button></Link>
+        <Link to={`/plan/evals?case=${current.id}`}><Button size="sm">크게 보기 · 판정</Button></Link>
       </div>
     </div>
   );

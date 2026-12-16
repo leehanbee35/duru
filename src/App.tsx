@@ -24,10 +24,10 @@ export default function App() {
         <AppHeader />
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/base" element={<BasePage />} />
 
           {/* 기획 · 업무 단위 */}
-          <Route path="/plan" element={<Navigate to="/plan/scenarios" replace />} />
+          <Route path="/plan" element={<Navigate to="/plan/base" replace />} />
+          <Route path="/plan/base" element={<BasePage />} />
           <Route path="/plan/scenarios" element={<ScenarioMapPage />} />
           <Route path="/plan/entities" element={<EntityPage />} />
           <Route path="/plan/entities/:id" element={<EntityPage />} />

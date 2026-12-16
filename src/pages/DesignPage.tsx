@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../components/Layout';
-import { AiPanel, Button, PageHead, Pill, SectionHead, Tabs, Tag } from '../components/ui';
+import { AiPanel, Button, InfoBox, PageHead, Pill, SectionHead, Tabs, Tag } from '../components/ui';
 import { useProject } from '../store/ProjectContext';
 import { DOMAIN_COMPONENTS } from '../a2ui/catalog';
 
@@ -16,13 +16,14 @@ const TOKENS = {
   type: [['text.xs', '12px'], ['text.s', '13px'], ['text.m', '15px'], ['text.l', '17px'], ['text.xl', '22px'], ['text.2xl', '30px']],
 };
 
+const DESIGN_RULES = ['화면을 그리지 않는다. 토큰과 컴포넌트 명세만 작성한다', '기본 요소는 A2UI 기본 카탈로그를 그대로 쓰고 토큰으로만 덮어쓴다', '도메인 컴포넌트의 Variant는 엔티티 상태와 1:1로 맞춘다', '피그마는 원본이 아니라 미리보기. 원본은 공통 원본 저장소'];
 const PRIMITIVES = ['Button (default · primary · borderless)', 'TextField', 'CheckBox', 'ChoicePicker (chips)', 'Card', 'Divider', 'Tabs', 'Modal', 'List', 'Row · Column'];
 const PATTERNS = ['요약 숫자 영역 (MetricCard ×n)', '필터 한 줄 (FilterBar)', '목록 + 카드 반복', '빈 상태 (EmptyState)', '확인 패널 (ConfirmPanel)', '정책 안내 (Notice)', '권한 없음 · 오류 (공통)'];
 
 export default function DesignPage() {
   const [params] = useSearchParams();
   const { entities } = useProject();
-  const [tab, setTab] = useState(params.get('component') ? '도메인 컴포넌트' : '토큰');
+  const [tab, setTab] = useState(params.get('component') ? '도메인 컴포넌트' : '베이스');
   const focus = params.get('component');
 
   const components = [
@@ -43,6 +44,7 @@ export default function DesignPage() {
         <NavGroup
           title="디자인 시스템"
           items={[
+            { to: '/design?tab=베이스', label: '베이스' },
             { to: '/design?tab=토큰', label: '토큰' },
             { to: '/design?tab=기본 요소', label: '기본 요소' },
             { to: '/design?tab=업무 공통 패턴', label: '업무 공통 패턴' },
@@ -63,7 +65,27 @@ export default function DesignPage() {
       }
     >
       <PageHead title="디자인 워크스페이스" meta="토큰 → 기본 요소 → 업무 공통 패턴 → 도메인 컴포넌트" actions={<><Button>브랜드 가이드에서 추출</Button><Button variant="primary">변경 저장</Button></>} />
-      <Tabs items={['토큰', '기본 요소', '업무 공통 패턴', '도메인 컴포넌트']} value={tab} onChange={setTab} />
+      <Tabs items={['베이스', '토큰', '기본 요소', '업무 공통 패턴', '도메인 컴포넌트']} value={tab} onChange={setTab} />
+
+      {tab === '베이스' && (
+        <>
+          <div className="panel-grid c3" style={{ marginBottom: 24 }}>
+            <InfoBox k="브랜드 가이드" v="고객 자료 · 수신 (12-08)" />
+            <InfoBox k="피그마 파일" v="[고객사] Design System · Variables 연결됨" />
+            <InfoBox k="기준 렌더러" v="A2UI v1.0 · @a2ui/react" />
+          </div>
+          <div className="panel-grid c3" style={{ marginBottom: 24 }}>
+            <InfoBox k="서체" v="Pretendard (본문 · 제목) · 모노: ui-monospace" />
+            <InfoBox k="기준 해상도" v="데스크톱 1440 · 모바일 390" />
+            <InfoBox k="토큰 형식" v="W3C DTCG → CSS 변수 · Figma Variables" />
+          </div>
+          <SectionHead title="디자인 원칙" />
+          <div className="panel">
+            {DESIGN_RULES.map((r, i) => <div key={r} className="step"><span className="n">{i + 1}</span><span className="t">{r}</span></div>)}
+            <p className="hint">여기서 정한 바탕 위에 토큰 → 기본 요소 → 공통 패턴 → 도메인 컴포넌트 순서로 쌓아요.</p>
+          </div>
+        </>
+      )}
 
       {tab === '토큰' && (
         <>

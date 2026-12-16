@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavGroup, Workspace } from '../components/Layout';
+import { TaskPlanSide, Workspace } from '../components/Layout';
 import { AiPanel, Button, InfoBox, KvRow, PageHead, Pill, SectionHead, StatusTag, Tabs } from '../components/ui';
 import { useProject } from '../store/ProjectContext';
 
@@ -23,15 +23,7 @@ export default function BasePage() {
 
   return (
     <Workspace
-      side={
-        <NavGroup
-          title="베이스"
-          items={['프로젝트', '고객 자료', '역할 · 방식', '공통 원본'].map((label) => ({
-            to: `/base?tab=${label}`,
-            label: <span onClick={() => setTab(label)}>{label}</span>,
-          }))}
-        />
-      }
+      side={<TaskPlanSide />}
       aside={
         <>
           <AiPanel
@@ -56,7 +48,7 @@ export default function BasePage() {
       }
     >
       <PageHead
-        eyebrow="베이스 · 프로젝트 기본 설정"
+        eyebrow="기획 · 베이스"
         title={projectName}
         meta={version}
         actions={

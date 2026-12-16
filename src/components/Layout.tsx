@@ -13,8 +13,7 @@ export function AppHeader() {
   const mode: 'task' | 'page' = pathname.startsWith('/page') ? 'page' : 'task';
 
   const tabs = [
-    { to: '/base', label: '베이스', active: pathname.startsWith('/base') },
-    { to: '/plan/scenarios', label: '기획', active: isPlan },
+    { to: '/plan/base', label: '기획', active: isPlan },
     { to: '/design', label: '디자인', active: pathname.startsWith('/design') },
     { to: '/preview', label: '미리보기 · 검증', active: pathname.startsWith('/preview') },
     { to: '/package', label: '자산 패키지', active: pathname.startsWith('/package') },
@@ -119,6 +118,7 @@ export function TaskPlanSide({ extra }: { extra?: ReactNode }) {
       <NavGroup
         title="기획 시스템"
         items={[
+          { to: '/plan/base', label: '베이스' },
           { to: '/plan/scenarios', label: '시나리오 맵' },
           { to: '/plan/entities', label: '엔티티 (업무 대상)', end: true },
           ...entities.map((e) => ({ to: `/plan/entities/${e.id}`, label: e.name, sub: true })),
@@ -139,6 +139,7 @@ export function PagePlanSide() {
       <NavGroup
         title="화면 구조"
         items={[
+          { to: '/plan/base', label: '베이스' },
           { to: '/page/sitemap', label: 'IA · 사이트맵' },
           { to: '/page/flows', label: '유저 플로우' },
           { to: '/page/screens', label: '화면 정의' },

@@ -187,3 +187,8 @@ export function StatusTag({ status }: { status: string }) {
     : undefined;
   return <Tag tone={tone}>{status}</Tag>;
 }
+
+/** 페이지 하단 상세 영역 (예전 우측 패널 내용). 두 단으로 흐른다. */
+export function PageDetail({ children }: { children: ReactNode }) {
+  return <div className="page-detail">{children}</div>;
+}

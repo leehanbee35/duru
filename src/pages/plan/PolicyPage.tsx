@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../../components/Layout';
-import { AiPanel, Button, LinkList, PageHead, SectionHead, SourceModal } from '../../components/ui';
+import { AiPanel, Button, LinkList, PageDetail, PageHead, SectionHead, SourceModal } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import { policyMarkdown } from '../../a2ui/source';
 
@@ -22,23 +22,6 @@ export default function PolicyPage() {
           items={policies.map((p) => ({ to: `/plan/policies/${p.id}`, label: p.title, subLabel: p.id }))}
           add="정책 카드"
         />
-      }
-      aside={
-        <>
-          {policy.aiCheck && (
-            <AiPanel eyebrow={policy.aiCheck.title} message={policy.aiCheck.message} link={{ to: `/plan/policies/${policy.aiCheck.link}`, label: '두 정책 나란히 보기' }} />
-          )}
-          <h4>출처</h4>
-          <div>{policy.source}</div>
-          <h4>이 정책을 쓰는 스킬</h4>
-          <LinkList items={policy.skills.map((s) => ({ to: `/plan/skills/${s}`, label: s, mono: true }))} />
-          <h4>화면에 미치는 영향</h4>
-          <div>{policy.screenEffect}</div>
-          <h4>변경 이력</h4>
-          {policy.history.map((h) => (
-            <div key={h.version} style={{ marginBottom: 4 }}>{h.version} {h.note} · {h.date}</div>
-          ))}
-        </>
       }
     >
       <PageHead
@@ -95,6 +78,21 @@ export default function PolicyPage() {
       </table>
 
       <SourceModal title={`AI용 원본 · ${policy.id}`} open={showSource} onClose={() => setShowSource(false)} sources={[{ label: 'Markdown', text: policyMarkdown(policy) }]} />
+      <PageDetail>
+        {policy.aiCheck && (
+          <AiPanel eyebrow={policy.aiCheck.title} message={policy.aiCheck.message} link={{ to: `/plan/policies/${policy.aiCheck.link}`, label: '두 정책 나란히 보기' }} />
+        )}
+        <h4>출처</h4>
+        <div>{policy.source}</div>
+        <h4>이 정책을 쓰는 스킬</h4>
+        <LinkList items={policy.skills.map((s) => ({ to: `/plan/skills/${s}`, label: s, mono: true }))} />
+        <h4>화면에 미치는 영향</h4>
+        <div>{policy.screenEffect}</div>
+        <h4>변경 이력</h4>
+        {policy.history.map((h) => (
+          <div key={h.version} style={{ marginBottom: 4 }}>{h.version} {h.note} · {h.date}</div>
+        ))}
+      </PageDetail>
     </Workspace>
   );
 }

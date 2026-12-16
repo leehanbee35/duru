@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../components/Layout';
-import { Button, Chip, PageHead, SourceModal, Tag } from '../components/ui';
+import { Button, Chip, PageDetail, PageHead, SourceModal, Tag } from '../components/ui';
 import { useProject } from '../store/ProjectContext';
 import { A2uiPreview, type AgentHandler } from '../a2ui/A2uiPreview';
 import { buildConfirmMessages, buildInboxMessages, buildNoticeMessages, buildRestoreRootMessage, inboxRows, PREVIEW_CASES, type A2uiMessage } from '../a2ui/messages';
@@ -12,7 +12,7 @@ interface LogEntry { dir: 'in' | 'out'; name: string; payload: unknown; t: numbe
 export default function PreviewPage() {
   const [params] = useSearchParams();
   const { scenarios, skills } = useProject();
-  const [caseId, setCaseId] = useState(PREVIEW_CASES[0].id);
+  const [caseId, setCaseId] = useState(PREVIEW_CASES.find((c) => c.id === params.get('case'))?.id ?? PREVIEW_CASES[0].id);
   const [runKey, setRunKey] = useState(0);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [showSource, setShowSource] = useState(false);
@@ -106,33 +106,7 @@ export default function PreviewPage() {
           </div>
         </>
       }
-      aside={
-        <>
-          <h4>기대 화면</h4>
-          <div className="quote-box">{current.expect}</div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <Button variant="primary" size="sm" onClick={() => setVerdict((v) => ({ ...v, [current.id]: '통과' }))}>기대와 같음</Button>
-            <Button size="sm" onClick={() => setVerdict((v) => ({ ...v, [current.id]: '실패' }))}>다름</Button>
-            {verdict[current.id] && <Tag tone={verdict[current.id] === '통과' ? 'ok' : 'danger'}>{verdict[current.id]}</Tag>}
-          </div>
-
-          <h4>적용된 것</h4>
-          <div className="legend">
-            스킬 <Link to={`/plan/skills/${skill?.id ?? ''}`} className="mono">{skill?.id}</Link> · 엔티티 <Link to="/plan/entities/ENT-APPROVAL">결재</Link> 표시 규칙 · 정책 <Link to="/plan/policies/POL-APPROVAL-001">POL-APPROVAL-001</Link>, <Link to="/plan/policies/POL-APPROVAL-003">003</Link> · 권한 {current.role}
-          </div>
-
-          <h4>에이전트 ↔ 렌더러 메시지</h4>
-          <div className="event-log">
-            {log.length === 0 && <div className="legend">아직 없음</div>}
-            {log.slice().reverse().map((e, i) => (
-              <div key={i} className={`ev ${e.dir}`}>
-                <span className="n">{e.dir === 'in' ? '← 에이전트' : '→ 렌더러'} · {e.name}</span>
-                {e.dir === 'out' && <div>{JSON.stringify((e.payload as { context: unknown }).context)}</div>}
-              </div>
-            ))}
-          </div>
-        </>
-      }
+      aside={null}
     >
       <PageHead
         eyebrow={`미리보기 · 검증 · ${scenario.title}`}
@@ -166,6 +140,31 @@ export default function PreviewPage() {
           { label: '수신 로그', text: pretty(log.filter((e) => e.dir === 'in').map((e) => e.payload as A2uiMessage)) },
         ]}
       />
+      <PageDetail>
+        <h4>기대 화면</h4>
+        <div className="quote-box">{current.expect}</div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <Button variant="primary" size="sm" onClick={() => setVerdict((v) => ({ ...v, [current.id]: '통과' }))}>기대와 같음</Button>
+          <Button size="sm" onClick={() => setVerdict((v) => ({ ...v, [current.id]: '실패' }))}>다름</Button>
+          {verdict[current.id] && <Tag tone={verdict[current.id] === '통과' ? 'ok' : 'danger'}>{verdict[current.id]}</Tag>}
+        </div>
+
+        <h4>적용된 것</h4>
+        <div className="legend">
+          스킬 <Link to={`/plan/skills/${skill?.id ?? ''}`} className="mono">{skill?.id}</Link> · 엔티티 <Link to="/plan/entities/ENT-APPROVAL">결재</Link> 표시 규칙 · 정책 <Link to="/plan/policies/POL-APPROVAL-001">POL-APPROVAL-001</Link>, <Link to="/plan/policies/POL-APPROVAL-003">003</Link> · 권한 {current.role}
+        </div>
+
+        <h4>에이전트 ↔ 렌더러 메시지</h4>
+        <div className="event-log">
+          {log.length === 0 && <div className="legend">아직 없음</div>}
+          {log.slice().reverse().map((e, i) => (
+            <div key={i} className={`ev ${e.dir}`}>
+              <span className="n">{e.dir === 'in' ? '← 에이전트' : '→ 렌더러'} · {e.name}</span>
+              {e.dir === 'out' && <div>{JSON.stringify((e.payload as { context: unknown }).context)}</div>}
+            </div>
+          ))}
+        </div>
+      </PageDetail>
     </Workspace>
   );
 }

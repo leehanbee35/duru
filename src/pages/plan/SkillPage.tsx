@@ -1,11 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../../components/Layout';
-import { AiPanel, Button, LinkList, PageHead, Pill, SourceModal } from '../../components/ui';
+import { AiPanel, Button, LinkList, PageDetail, PageHead, Pill, SourceModal } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import { skillMarkdown } from '../../a2ui/source';
-import { A2uiPreview } from '../../a2ui/A2uiPreview';
-import { buildInboxMessages, SAMPLE_APPROVALS } from '../../a2ui/messages';
 
 export default function SkillPage() {
   const { id } = useParams();
@@ -15,10 +13,6 @@ export default function SkillPage() {
 
   const skill = skills.find((s) => s.id === id);
   const scenario = scenarios.find((s) => s.id === skill?.scenarioId);
-  const previewMessages = useMemo(
-    () => buildInboxMessages({ surfaceId: `skill-preview-${id}`, role: '승인권자', items: SAMPLE_APPROVALS.slice(0, 4) }),
-    [id],
-  );
 
   if (!id) return <Navigate to={`/plan/skills/${skills[0].id}`} replace />;
   if (!skill) return <Navigate to="/plan/skills" replace />;
@@ -31,47 +25,6 @@ export default function SkillPage() {
   return (
     <Workspace
       side={<NavGroup title="업무 스킬" items={skills.map((s) => ({ to: `/plan/skills/${s.id}`, label: <span className="mono">{s.id}</span> }))} add="새 스킬" />}
-      aside={
-        <>
-          <h4>예상 화면</h4>
-          <div className="mini-screen">
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-              <span className="preview-toolbar"><span className="utt">{scenario?.utterances[0] ?? '발화 예시 없음'}</span></span>
-            </div>
-            <div className="mini-screen-inner">
-              {skill.id === 'approval-status-summary' ? (
-                <A2uiPreview messages={previewMessages} compact />
-              ) : (
-                <div className="wire-skeleton">
-                  <div className="row3"><div className="blk" /><div className="blk" /><div className="blk" /></div>
-                  <div className="blk tall sel" /><div className="blk tall sel" /><div className="blk tall" />
-                </div>
-              )}
-            </div>
-          </div>
-          <div style={{ marginTop: 8 }}>
-            <Link to={`/preview?scenario=${skill.scenarioId}`}>미리보기 · 검증에서 크게 보기 →</Link>
-          </div>
-
-          <h4>평가 시나리오</h4>
-          <div>{skillEvals.length}개 연결 · 마지막 실행: {lastRun}</div>
-          <div style={{ marginTop: 8 }}>
-            <Button variant="primary" onClick={() => { runEvals(skillEvals.map((e) => e.id)); navigate(`/plan/evals?scenario=${skill.scenarioId}`); }}>평가 실행</Button>
-          </div>
-
-          {skill.aiCheck && (
-            <div style={{ marginTop: 24 }}>
-              <AiPanel
-                eyebrow="AI 점검"
-                message={skill.aiCheck.message}
-                resolved={checkResolved}
-                onPrimary={() => { addSkillStep(skill.id, '0건이면 빈 상태 안내 (공통 패턴 EmptyState)', '컴포넌트 · EmptyState'); resolveSuggestion(checkId, '추가'); }}
-                onSecondary={() => resolveSuggestion(checkId, '무시')}
-              />
-            </div>
-          )}
-        </>
-      }
     >
       <PageHead
         eyebrow={`스킬 · 시나리오 "${scenario?.title ?? skill.scenarioId}"`}
@@ -140,6 +93,28 @@ export default function SkillPage() {
           { label: '적용 정책', text: skill.policies.map((p) => policies.find((x) => x.id === p)?.title ?? p).join('\n') || '없음' },
         ]}
       />
+      <PageDetail>
+        <h4>예상 화면</h4>
+        <div className="legend">우측 라이브 미리보기에서 발화 예시를 고르면 이 스킬이 만드는 화면이 보여요. <Link to={`/preview?scenario=${skill.scenarioId}`}>미리보기 · 검증에서 크게 보기 →</Link></div>
+
+        <h4>평가 시나리오</h4>
+        <div>{skillEvals.length}개 연결 · 마지막 실행: {lastRun}</div>
+        <div style={{ marginTop: 8 }}>
+          <Button variant="primary" onClick={() => { runEvals(skillEvals.map((e) => e.id)); navigate(`/plan/evals?scenario=${skill.scenarioId}`); }}>평가 실행</Button>
+        </div>
+
+        {skill.aiCheck && (
+          <div style={{ marginTop: 24 }}>
+            <AiPanel
+              eyebrow="AI 점검"
+              message={skill.aiCheck.message}
+              resolved={checkResolved}
+              onPrimary={() => { addSkillStep(skill.id, '0건이면 빈 상태 안내 (공통 패턴 EmptyState)', '컴포넌트 · EmptyState'); resolveSuggestion(checkId, '추가'); }}
+              onSecondary={() => resolveSuggestion(checkId, '무시')}
+            />
+          </div>
+        )}
+      </PageDetail>
     </Workspace>
   );
 }

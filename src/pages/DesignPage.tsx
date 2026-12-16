@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../components/Layout';
-import { AiPanel, Button, InfoBox, PageHead, Pill, SectionHead, Tabs, Tag } from '../components/ui';
+import { AiPanel, Button, InfoBox, PageDetail, PageHead, Pill, SectionHead, Tabs, Tag } from '../components/ui';
 import { useProject } from '../store/ProjectContext';
 import { DOMAIN_COMPONENTS } from '../a2ui/catalog';
 
@@ -51,17 +51,6 @@ export default function DesignPage() {
             { to: '/design?tab=도메인 컴포넌트', label: '도메인 컴포넌트' },
           ].map((it) => ({ ...it, to: it.to, label: <span onClick={() => setTab(it.label as string)}>{it.label}</span> }))}
         />
-      }
-      aside={
-        <>
-          <AiPanel eyebrow="불일치 경고 · 엔티티 ↔ 컴포넌트" message="엔티티 '결재'의 상태 '회수'가 ApprovalCard Variant에 없어요. 피그마에 Variant를 추가하고 코드 컴포넌트를 다시 생성할까요?" primary="Variant 추가" secondary="나중에" onPrimary={() => undefined} onSecondary={() => undefined} link={{ to: '/plan/entities/ENT-APPROVAL', label: '엔티티 "결재" 열기' }} />
-          <h4>피그마 동기화</h4>
-          <div className="kv-row"><span>토큰 → Variables</span><span className="v strong">동기화됨</span></div>
-          <div className="kv-row"><span>컴포넌트 → Figma</span><span className="v">2건 대기</span></div>
-          <div style={{ marginTop: 8 }}><Button>피그마와 동기화</Button></div>
-          <h4>A2UI 카탈로그</h4>
-          <div className="legend">도메인 컴포넌트 {DOMAIN_COMPONENTS.length}개가 카탈로그에 등록돼 있어요. 에이전트는 이 이름만 써서 화면을 조립합니다. <Link to="/package">자산 패키지에서 보기 →</Link></div>
-        </>
       }
     >
       <PageHead title="디자인 워크스페이스" meta="토큰 → 기본 요소 → 업무 공통 패턴 → 도메인 컴포넌트" actions={<><Button>브랜드 가이드에서 추출</Button><Button variant="primary">변경 저장</Button></>} />
@@ -144,6 +133,15 @@ export default function DesignPage() {
           </table>
         </>
       )}
+      <PageDetail>
+        <AiPanel eyebrow="불일치 경고 · 엔티티 ↔ 컴포넌트" message="엔티티 '결재'의 상태 '회수'가 ApprovalCard Variant에 없어요. 피그마에 Variant를 추가하고 코드 컴포넌트를 다시 생성할까요?" primary="Variant 추가" secondary="나중에" onPrimary={() => undefined} onSecondary={() => undefined} link={{ to: '/plan/entities/ENT-APPROVAL', label: '엔티티 "결재" 열기' }} />
+        <h4>피그마 동기화</h4>
+        <div className="kv-row"><span>토큰 → Variables</span><span className="v strong">동기화됨</span></div>
+        <div className="kv-row"><span>컴포넌트 → Figma</span><span className="v">2건 대기</span></div>
+        <div style={{ marginTop: 8 }}><Button>피그마와 동기화</Button></div>
+        <h4>A2UI 카탈로그</h4>
+        <div className="legend">도메인 컴포넌트 {DOMAIN_COMPONENTS.length}개가 카탈로그에 등록돼 있어요. 에이전트는 이 이름만 써서 화면을 조립합니다. <Link to="/package">자산 패키지에서 보기 →</Link></div>
+      </PageDetail>
     </Workspace>
   );
 }

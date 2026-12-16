@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PagePlanSide, Workspace } from '../../components/Layout';
-import { AiPanel, Button, KvRow, LinkList, PageHead } from '../../components/ui';
+import { AiPanel, Button, KvRow, LinkList, PageDetail, PageHead } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import type { Domain } from '../../data/project';
 
@@ -16,38 +16,6 @@ export default function SitemapPage() {
   return (
     <Workspace
       side={<PagePlanSide />}
-      aside={
-        <>
-          <h4>선택한 페이지 · {selected.id}</h4>
-          <div className="big">{selected.title}</div>
-          <div style={{ marginTop: 4 }}>{selected.menu} &gt; {selected.title} · {selected.status === 'done' ? '화면 정의 완료' : selected.status === 'wip' ? '작성 중' : '미작성'}</div>
-
-          <h4>연결</h4>
-          <LinkList
-            items={[
-              ...selected.entities.map((n) => ({ to: `/plan/entities/${entities.find((e) => e.name === n)?.id ?? ''}`, label: `엔티티 · ${n}` })),
-              { to: '/plan/permissions', label: `권한 · ${selected.roles.join(', ') || '미정'}` },
-              ...selected.policies.map((p) => ({ to: `/plan/policies/${p}`, label: `정책 · ${p} ${policies.find((x) => x.id === p)?.title ?? ''}` })),
-            ]}
-          />
-
-          <h4>산출물</h4>
-          <KvRow k="와이어프레임" v={selected.outputs.wireframe} />
-          <KvRow k="디자인 시안" v={selected.outputs.design} />
-          <KvRow k="퍼블리싱" v={selected.outputs.publishing} />
-          <LinkList items={[{ to: `/page/screens/${selected.id}`, label: '화면 정의 열기 →' }]} />
-
-          <div style={{ marginTop: 20 }}>
-            <AiPanel
-              eyebrow="AI 제안 · 기존 메뉴에서 추출"
-              message="기존 시스템에 '결재 이력' 페이지가 있어요. 결재 메뉴에 추가할까요?"
-              resolved={resolved[sugId]}
-              onPrimary={() => resolveSuggestion(sugId, '추가')}
-              onSecondary={() => resolveSuggestion(sugId, '무시')}
-            />
-          </div>
-        </>
-      }
     >
       <PageHead
         title="IA · 사이트맵"
@@ -80,6 +48,36 @@ export default function SitemapPage() {
           </div>
         ))}
       </div>
+      <PageDetail>
+        <h4>선택한 페이지 · {selected.id}</h4>
+        <div className="big">{selected.title}</div>
+        <div style={{ marginTop: 4 }}>{selected.menu} &gt; {selected.title} · {selected.status === 'done' ? '화면 정의 완료' : selected.status === 'wip' ? '작성 중' : '미작성'}</div>
+
+        <h4>연결</h4>
+        <LinkList
+          items={[
+            ...selected.entities.map((n) => ({ to: `/plan/entities/${entities.find((e) => e.name === n)?.id ?? ''}`, label: `엔티티 · ${n}` })),
+            { to: '/plan/permissions', label: `권한 · ${selected.roles.join(', ') || '미정'}` },
+            ...selected.policies.map((p) => ({ to: `/plan/policies/${p}`, label: `정책 · ${p} ${policies.find((x) => x.id === p)?.title ?? ''}` })),
+          ]}
+        />
+
+        <h4>산출물</h4>
+        <KvRow k="와이어프레임" v={selected.outputs.wireframe} />
+        <KvRow k="디자인 시안" v={selected.outputs.design} />
+        <KvRow k="퍼블리싱" v={selected.outputs.publishing} />
+        <LinkList items={[{ to: `/page/screens/${selected.id}`, label: '화면 정의 열기 →' }]} />
+
+        <div style={{ marginTop: 20 }}>
+          <AiPanel
+            eyebrow="AI 제안 · 기존 메뉴에서 추출"
+            message="기존 시스템에 '결재 이력' 페이지가 있어요. 결재 메뉴에 추가할까요?"
+            resolved={resolved[sugId]}
+            onPrimary={() => resolveSuggestion(sugId, '추가')}
+            onSecondary={() => resolveSuggestion(sugId, '무시')}
+          />
+        </div>
+      </PageDetail>
     </Workspace>
   );
 }

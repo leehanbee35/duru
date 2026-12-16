@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useProject } from '../store/ProjectContext';
 import { Button } from './ui';
+import { LivePreview } from './LivePreview';
 
 /* ───── 상단 헤더: 로고 · 프로젝트 · 탭 · 조립 방식 · 버전 ───── */
 export function AppHeader() {
@@ -40,13 +41,14 @@ export function AppHeader() {
 }
 
 /* ───── 3단 워크스페이스 ───── */
-export function Workspace({ side, aside, children }: { side?: ReactNode; aside?: ReactNode; children: ReactNode }) {
-  const cls = ['workspace', !side && !aside ? 'solo' : !aside ? 'no-aside' : !side ? 'no-side' : ''].filter(Boolean).join(' ');
+export function Workspace({ side, aside, children }: { side?: ReactNode; aside?: ReactNode | null; children: ReactNode }) {
+  const right = aside === null ? null : aside ?? <LivePreview />;
+  const cls = ['workspace', !side && !right ? 'solo' : !right ? 'no-aside' : !side ? 'no-side' : ''].filter(Boolean).join(' ');
   return (
     <div className={cls}>
       {side && <aside className="side">{side}</aside>}
       <main className="main">{children}</main>
-      {aside && <aside className="aside">{aside}</aside>}
+      {right && <aside className="aside">{right}</aside>}
     </div>
   );
 }

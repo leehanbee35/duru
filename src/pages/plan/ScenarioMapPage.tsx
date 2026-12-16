@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { TaskPlanSide, Workspace } from '../../components/Layout';
-import { Button, Chip, PageHead, LinkList } from '../../components/ui';
+import { Button, Chip, PageDetail, PageHead, LinkList } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import type { Domain, Role } from '../../data/project';
 
@@ -30,7 +30,6 @@ export default function ScenarioMapPage() {
   return (
     <Workspace
       side={<TaskPlanSide />}
-      aside={<div className="legend">우측 패널 · 준비 중</div>}
     >
       <PageHead
         title="시나리오 맵"
@@ -73,7 +72,7 @@ export default function ScenarioMapPage() {
       </div>
 
       {selected && (
-        <div className="scenario-detail">
+        <PageDetail>
           <div>
             <h4>선택한 시나리오</h4>
             <div className="big">{selected.title}</div>
@@ -109,7 +108,7 @@ export default function ScenarioMapPage() {
               {selected.status === '합의됨' ? '고객 합의: 2026-12-11 · [고객 담당자]' : '고객 합의: [합의 일자] · [고객 담당자]'}
             </div>
           </div>
-        </div>
+        </PageDetail>
       )}
 
       <p className="legend" style={{ marginTop: 20 }}>

@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../../components/Layout';
-import { AiPanel, Button, InfoBox, KvRow, PageHead, Pill, SectionHead, SourceModal } from '../../components/ui';
+import { AiPanel, Button, InfoBox, KvRow, PageDetail, PageHead, Pill, SectionHead, SourceModal } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import { screenSpecMarkdown, pretty } from '../../a2ui/source';
-import { A2uiPreview } from '../../a2ui/A2uiPreview';
 import { buildInboxMessages, SAMPLE_APPROVALS } from '../../a2ui/messages';
 import type { Domain } from '../../data/project';
 
@@ -39,41 +38,6 @@ export default function ScreenDefPage() {
               items={screens.filter((s) => s.menu === m && s.status !== 'none').map((s) => ({ to: `/page/screens/${s.id}`, label: s.title, subLabel: s.id }))}
             />
           ))}
-        </>
-      }
-      aside={
-        <>
-          <h4>와이어프레임 · 화면 정의에서 자동 생성</h4>
-          <div className="mini-screen">
-            <div className="mini-screen-inner">
-              {isInbox ? (
-                <A2uiPreview messages={messages} compact />
-              ) : (
-                <div className="wire-skeleton">
-                  <div className="row3"><div className="blk" /><div className="blk" /><div className="blk" /></div>
-                  <div className="bar" />
-                  {screen.sections.map((s) => <div key={s.name} className="blk tall" />)}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <h4>생성 단계</h4>
-          <KvRow k="1. 와이어프레임" v={screen.outputs.wireframe} strong={screen.outputs.wireframe === '생성됨'} />
-          <div className="kv-row"><span>2. 디자인 시안</span><Button variant="primary" size="sm">생성</Button></div>
-          <KvRow k="3. 퍼블리싱 코드" v="시안 확정 후" />
-
-          <div style={{ marginTop: 20 }}>
-            <AiPanel
-              eyebrow="AI 점검"
-              message="'권한 없음'과 '오류' 화면이 정의되지 않았어요. 공통 패턴으로 채울까요?"
-              primary="공통 패턴 적용"
-              secondary="직접 정의"
-              resolved={resolved[sugId]}
-              onPrimary={() => resolveSuggestion(sugId, '추가')}
-              onSecondary={() => resolveSuggestion(sugId, '무시')}
-            />
-          </div>
         </>
       }
     >
@@ -136,6 +100,27 @@ export default function ScreenDefPage() {
           { label: '화면 정의 (Markdown)', text: screenSpecMarkdown(screen) },
         ]}
       />
+      <PageDetail>
+        <h4>와이어프레임</h4>
+        <div className="legend">{isInbox ? '우측 라이브 미리보기가 이 화면 정의로 자동 생성한 와이어프레임이에요.' : '화면 정의를 채우면 우측에 와이어프레임이 생성돼요.'}</div>
+
+        <h4>생성 단계</h4>
+        <KvRow k="1. 와이어프레임" v={screen.outputs.wireframe} strong={screen.outputs.wireframe === '생성됨'} />
+        <div className="kv-row"><span>2. 디자인 시안</span><Button variant="primary" size="sm">생성</Button></div>
+        <KvRow k="3. 퍼블리싱 코드" v="시안 확정 후" />
+
+        <div style={{ marginTop: 20 }}>
+          <AiPanel
+            eyebrow="AI 점검"
+            message="'권한 없음'과 '오류' 화면이 정의되지 않았어요. 공통 패턴으로 채울까요?"
+            primary="공통 패턴 적용"
+            secondary="직접 정의"
+            resolved={resolved[sugId]}
+            onPrimary={() => resolveSuggestion(sugId, '추가')}
+            onSecondary={() => resolveSuggestion(sugId, '무시')}
+          />
+        </div>
+      </PageDetail>
     </Workspace>
   );
 }

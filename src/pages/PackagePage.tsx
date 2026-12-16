@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NavGroup, Workspace } from '../components/Layout';
-import { Button, PageHead, SectionHead, SourceModal, Tag } from '../components/ui';
+import { Button, PageDetail, PageHead, SectionHead, SourceModal, Tag } from '../components/ui';
 import { useProject } from '../store/ProjectContext';
 import { catalogDocument, DOMAIN_COMPONENTS } from '../a2ui/catalog';
 import { entityMarkdown, policyMarkdown, pretty, skillMarkdown } from '../a2ui/source';
@@ -23,22 +23,6 @@ export default function PackagePage() {
   return (
     <Workspace
       side={<NavGroup title="자산 패키지" items={[{ to: '/package', label: `${version} · 현재` }]} />}
-      aside={
-        <>
-          <h4>공급 대상</h4>
-          <div>고객사 에이전트 · 실행 · 화면 생성</div>
-          <h4>변경 내역 (v0.2 → {version})</h4>
-          <div className="legend">
-            <div>· 엔티티 결재: 마감일 규칙 추가</div>
-            <div>· POL-APPROVAL-001: 기준 금액 변경 (v1.2)</div>
-            <div>· ApprovalCard: dueSoon, needsFinanceReview 프로퍼티 추가</div>
-          </div>
-          <h4>납품 전 확인</h4>
-          <div className="kv-row"><span>평가 시나리오 통과</span><span className="v">{evals.filter((e) => e.result === '통과').length} / {evals.length}</span></div>
-          <div className="kv-row"><span>고객 합의</span><span className="v">{scenarios.filter((s) => s.status === '합의됨').length} / {scenarios.length} 시나리오</span></div>
-          <div className="kv-row"><span>컴포넌트 불일치</span><span className="v strong">1건</span></div>
-        </>
-      }
     >
       <PageHead title="자산 패키지" meta={`${version} · 표준 형식으로 공급`} actions={<><Button>버전 태깅</Button><Button variant="primary">패키지 생성</Button></>} />
       <p className="legend" style={{ marginBottom: 20 }}>솔루션은 자산을 만들고, 실행은 고객사 에이전트가 합니다. 이 패키지가 에이전트에게 주는 전부예요.</p>
@@ -72,6 +56,20 @@ export default function PackagePage() {
       </div>
 
       <SourceModal title={`자산 · ${current?.name ?? ''}`} open={!!current} onClose={() => setOpen(null)} sources={current ? [{ label: current.format, text: current.text }] : []} />
+      <PageDetail>
+        <h4>공급 대상</h4>
+        <div>고객사 에이전트 · 실행 · 화면 생성</div>
+        <h4>변경 내역 (v0.2 → {version})</h4>
+        <div className="legend">
+          <div>· 엔티티 결재: 마감일 규칙 추가</div>
+          <div>· POL-APPROVAL-001: 기준 금액 변경 (v1.2)</div>
+          <div>· ApprovalCard: dueSoon, needsFinanceReview 프로퍼티 추가</div>
+        </div>
+        <h4>납품 전 확인</h4>
+        <div className="kv-row"><span>평가 시나리오 통과</span><span className="v">{evals.filter((e) => e.result === '통과').length} / {evals.length}</span></div>
+        <div className="kv-row"><span>고객 합의</span><span className="v">{scenarios.filter((s) => s.status === '합의됨').length} / {scenarios.length} 시나리오</span></div>
+        <div className="kv-row"><span>컴포넌트 불일치</span><span className="v strong">1건</span></div>
+      </PageDetail>
     </Workspace>
   );
 }

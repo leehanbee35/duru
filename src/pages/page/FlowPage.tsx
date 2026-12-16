@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../../components/Layout';
-import { AiPanel, Button, LinkList, PageHead, SectionHead } from '../../components/ui';
+import { AiPanel, Button, LinkList, PageDetail, PageHead, SectionHead } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 
 export default function FlowPage() {
@@ -19,23 +19,6 @@ export default function FlowPage() {
   return (
     <Workspace
       side={<NavGroup title="유저 플로우" items={flows.map((f) => ({ to: `/page/flows/${f.id}`, label: f.title }))} add="플로우" />}
-      aside={
-        <>
-          <h4>이 플로우가 지나는 화면</h4>
-          <LinkList items={nodes.map((s) => ({ to: `/page/screens/${s!.id}`, label: `${s!.id} ${s!.title}` }))} />
-          {policy && (
-            <>
-              <h4>분기를 만드는 정책</h4>
-              <LinkList items={[{ to: `/plan/policies/${policy.id}`, label: `${policy.id} ${policy.title}` }]} />
-            </>
-          )}
-          {flow.aiCheck && (
-            <div style={{ marginTop: 20 }}>
-              <AiPanel eyebrow="AI 점검 · 빠진 경로" message={flow.aiCheck.message} primary="경로 추가" secondary="엔티티 열기" onPrimary={() => undefined} onSecondary={() => undefined} link={{ to: '/plan/entities/ENT-APPROVAL', label: '엔티티 "결재" 열기' }} />
-            </div>
-          )}
-        </>
-      }
     >
       <PageHead
         eyebrow={`유저 플로우 · 역할: ${flow.role}`}
@@ -93,6 +76,21 @@ export default function FlowPage() {
           ))}
         </tbody>
       </table>
+      <PageDetail>
+        <h4>이 플로우가 지나는 화면</h4>
+        <LinkList items={nodes.map((s) => ({ to: `/page/screens/${s!.id}`, label: `${s!.id} ${s!.title}` }))} />
+        {policy && (
+          <>
+            <h4>분기를 만드는 정책</h4>
+            <LinkList items={[{ to: `/plan/policies/${policy.id}`, label: `${policy.id} ${policy.title}` }]} />
+          </>
+        )}
+        {flow.aiCheck && (
+          <div style={{ marginTop: 20 }}>
+            <AiPanel eyebrow="AI 점검 · 빠진 경로" message={flow.aiCheck.message} primary="경로 추가" secondary="엔티티 열기" onPrimary={() => undefined} onSecondary={() => undefined} link={{ to: '/plan/entities/ENT-APPROVAL', label: '엔티티 "결재" 열기' }} />
+          </div>
+        )}
+      </PageDetail>
     </Workspace>
   );
 }

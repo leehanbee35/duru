@@ -27,6 +27,8 @@ export interface InboxOptions {
   /** 요약 숫자를 목록보다 먼저 보일 최소 건수 (스킬 4단계) */
   summaryMinCount?: number;
   today?: string;
+  /** 스킬에 0건 처리 단계가 있을 때만 EmptyState를 보낸다 (없으면 빈 화면) */
+  emptyState?: boolean;
 }
 
 export type A2uiMessage = Record<string, unknown> & { version: '1.0' };
@@ -84,7 +86,8 @@ export function buildInboxMessages(opts: InboxOptions): A2uiMessage[] {
   if (summaryFirst) children.push('summary');
   children.push('filters');
   if (!summaryFirst && !empty) children.push('summary');
-  children.push(empty ? 'empty' : 'list');
+  if (!empty) children.push('list');
+  else if (opts.emptyState !== false) children.push('empty');
 
   const components: Record<string, unknown>[] = [
     { id: 'root', component: 'Column', children },

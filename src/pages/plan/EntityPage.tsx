@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { NavGroup, TaskPlanSide, Workspace } from '../../components/Layout';
-import { AiPanel, Button, LinkList, PageHead, Pill, SectionHead, SourceModal, Tabs } from '../../components/ui';
+import { AiPanel, Button, LinkList, PageDetail, PageHead, Pill, SectionHead, SourceModal, Tabs } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import { entityJson, entityMarkdown } from '../../a2ui/source';
 
@@ -24,44 +24,6 @@ export default function EntityPage() {
   return (
     <Workspace
       side={<TaskPlanSide extra={<NavGroup title="고객 자료" items={[]} dashed={{ label: '추출 검토 대기', count: pendingAssets + 1 }} />} />}
-      aside={
-        <>
-          {suggestion && (
-            <AiPanel
-              id={suggestion.id}
-              eyebrow={`AI 제안 · ${suggestion.source}`}
-              message={suggestion.message}
-              resolved={suggestionResolved}
-              onPrimary={() => { addEntityState(entity.id, 'hold', '보류', '재검토 (승인권자)'); resolveSuggestion(suggestion.id, '추가'); }}
-              onSecondary={() => resolveSuggestion(suggestion.id, '무시')}
-            />
-          )}
-
-          <h4>디자인 컴포넌트</h4>
-          <div className="quote-box">
-            <div style={{ fontWeight: 700, fontSize: 15 }}>{entity.component.name}</div>
-            {entity.component.mismatch && <div style={{ marginTop: 4 }}>불일치 1건: {entity.component.mismatch}</div>}
-            <div style={{ marginTop: 6 }}>
-              <LinkList items={[{ to: `/design?component=${entity.component.name}`, label: '디자인 워크스페이스에서 열기 →' }]} />
-            </div>
-          </div>
-
-          <h4>이 엔티티를 쓰는 스킬</h4>
-          <LinkList items={entity.skills.map((s) => ({ to: `/plan/skills/${s}`, label: s, mono: true }))} />
-          {entity.skills.length === 0 && <div className="legend">없음</div>}
-
-          <h4>적용 정책</h4>
-          <LinkList items={entity.policies.map((p) => ({ to: `/plan/policies/${p}`, label: `${p} ${policies.find((x) => x.id === p)?.title ?? ''}` }))} />
-          {entity.policies.length === 0 && <div className="legend">없음</div>}
-
-          {entity.customerComment && (
-            <>
-              <h4>고객 의견</h4>
-              <div className="quote-box">{entity.customerComment}</div>
-            </>
-          )}
-        </>
-      }
     >
       <PageHead
         eyebrow={`엔티티 · ${entity.id}`}
@@ -162,6 +124,42 @@ export default function EntityPage() {
           { label: '참조 스킬', text: entity.skills.map((s) => skills.find((k) => k.id === s)?.when ?? s).join('\n\n') || '없음' },
         ]}
       />
+      <PageDetail>
+        {suggestion && (
+          <AiPanel
+            id={suggestion.id}
+            eyebrow={`AI 제안 · ${suggestion.source}`}
+            message={suggestion.message}
+            resolved={suggestionResolved}
+            onPrimary={() => { addEntityState(entity.id, 'hold', '보류', '재검토 (승인권자)'); resolveSuggestion(suggestion.id, '추가'); }}
+            onSecondary={() => resolveSuggestion(suggestion.id, '무시')}
+          />
+        )}
+
+        <h4>디자인 컴포넌트</h4>
+        <div className="quote-box">
+          <div style={{ fontWeight: 700, fontSize: 15 }}>{entity.component.name}</div>
+          {entity.component.mismatch && <div style={{ marginTop: 4 }}>불일치 1건: {entity.component.mismatch}</div>}
+          <div style={{ marginTop: 6 }}>
+            <LinkList items={[{ to: `/design?component=${entity.component.name}`, label: '디자인 워크스페이스에서 열기 →' }]} />
+          </div>
+        </div>
+
+        <h4>이 엔티티를 쓰는 스킬</h4>
+        <LinkList items={entity.skills.map((s) => ({ to: `/plan/skills/${s}`, label: s, mono: true }))} />
+        {entity.skills.length === 0 && <div className="legend">없음</div>}
+
+        <h4>적용 정책</h4>
+        <LinkList items={entity.policies.map((p) => ({ to: `/plan/policies/${p}`, label: `${p} ${policies.find((x) => x.id === p)?.title ?? ''}` }))} />
+        {entity.policies.length === 0 && <div className="legend">없음</div>}
+
+        {entity.customerComment && (
+          <>
+            <h4>고객 의견</h4>
+            <div className="quote-box">{entity.customerComment}</div>
+          </>
+        )}
+      </PageDetail>
     </Workspace>
   );
 }

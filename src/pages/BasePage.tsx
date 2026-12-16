@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { TaskPlanSide, Workspace } from '../components/Layout';
-import { AiPanel, Button, InfoBox, KvRow, PageHead, Pill, SectionHead, StatusTag, Tabs } from '../components/ui';
+import { AiPanel, Button, InfoBox, KvRow, PageDetail, PageHead, Pill, SectionHead, StatusTag, Tabs } from '../components/ui';
 import { useProject } from '../store/ProjectContext';
 
 const ROLES = [
@@ -24,28 +24,6 @@ export default function BasePage() {
   return (
     <Workspace
       side={<TaskPlanSide />}
-      aside={
-        <>
-          <AiPanel
-            eyebrow="AI 제안 · 고객 자료"
-            message={`아직 안 받은 자료가 ${customerAssets.length - received}건이에요. 권한 체계 문서가 없으면 권한 매트릭스를 임시 기본값으로 채울까요?`}
-            primary="임시값으로 채우기"
-            secondary="자료 기다리기"
-            onPrimary={() => undefined}
-            onSecondary={() => undefined}
-            link={{ to: '/plan/permissions', label: '권한 매트릭스 열기' }}
-          />
-          <h4>공통 원본 현황</h4>
-          <KvRow k="버전" v={version} strong />
-          <KvRow k="엔티티" v={`${entities.length}개`} />
-          <KvRow k="정책 카드" v={`${policies.length}개`} />
-          <KvRow k="업무 스킬" v={`${skills.length}개`} />
-          <KvRow k="화면" v={`${screens.length}개`} />
-          <KvRow k="평가 케이스" v={`${evals.length}개`} />
-          <h4>다음 단계</h4>
-          <p className="muted">고객 자료가 모이면 기획 탭에서 시나리오 맵부터 시작해요.</p>
-        </>
-      }
     >
       <PageHead
         eyebrow="기획 · 베이스"
@@ -149,6 +127,26 @@ export default function BasePage() {
           </div>
         </>
       )}
+      <PageDetail>
+        <AiPanel
+          eyebrow="AI 제안 · 고객 자료"
+          message={`아직 안 받은 자료가 ${customerAssets.length - received}건이에요. 권한 체계 문서가 없으면 권한 매트릭스를 임시 기본값으로 채울까요?`}
+          primary="임시값으로 채우기"
+          secondary="자료 기다리기"
+          onPrimary={() => undefined}
+          onSecondary={() => undefined}
+          link={{ to: '/plan/permissions', label: '권한 매트릭스 열기' }}
+        />
+        <h4>공통 원본 현황</h4>
+        <KvRow k="버전" v={version} strong />
+        <KvRow k="엔티티" v={`${entities.length}개`} />
+        <KvRow k="정책 카드" v={`${policies.length}개`} />
+        <KvRow k="업무 스킬" v={`${skills.length}개`} />
+        <KvRow k="화면" v={`${screens.length}개`} />
+        <KvRow k="평가 케이스" v={`${evals.length}개`} />
+        <h4>다음 단계</h4>
+        <p className="muted">고객 자료가 모이면 기획 탭에서 시나리오 맵부터 시작해요.</p>
+      </PageDetail>
     </Workspace>
   );
 }

@@ -1,16 +1,14 @@
 import type { ReactNode } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useProject } from '../store/ProjectContext';
 import { Button } from './ui';
 
 /* ───── 상단 헤더: 로고 · 프로젝트 · 탭 · 조립 방식 · 버전 ───── */
 export function AppHeader() {
-  const { version, dirty, projectName, save } = useProject();
+  const { dirty, projectName, save } = useProject();
   const { pathname } = useLocation();
-  const navigate = useNavigate();
 
   const isPlan = pathname.startsWith('/plan') || pathname.startsWith('/page');
-  const mode: 'task' | 'page' = pathname.startsWith('/page') ? 'page' : 'task';
 
   const tabs = [
     { to: '/plan/base', label: '기획', active: isPlan },
@@ -22,7 +20,6 @@ export function AppHeader() {
   return (
     <header className="app-header">
       <Link to="/" className="brand">
-        <span className="brand-mark" />
         UIUX 제작 솔루션
       </Link>
       <button type="button" className="project-select" title="프로젝트 전환">
@@ -36,21 +33,7 @@ export function AppHeader() {
         ))}
       </nav>
       <div className="header-right">
-        {isPlan && (
-          <>
-            <span>조립 방식</span>
-            <div className="segmented" role="tablist" aria-label="조립 방식">
-              <button type="button" className={mode === 'page' ? 'active' : ''} onClick={() => navigate('/page/sitemap')}>페이지 단위</button>
-              <button type="button" className={mode === 'task' ? 'active' : ''} onClick={() => navigate('/plan/scenarios')}>업무 단위</button>
-            </div>
-          </>
-        )}
-        <span>원본 {version} · {dirty ? '변경됨' : '저장됨'}</span>
-        {dirty ? (
-          <Button variant="primary" size="sm" onClick={save}>변경 저장</Button>
-        ) : (
-          <Button size="sm">고객과 공유</Button>
-        )}
+        {dirty && <Button variant="primary" size="sm" onClick={save}>변경 저장</Button>}
       </div>
     </header>
   );

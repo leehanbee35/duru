@@ -30,45 +30,7 @@ export default function ScenarioMapPage() {
   return (
     <Workspace
       side={<TaskPlanSide />}
-      aside={
-        selected && (
-          <>
-            <h4>선택한 시나리오</h4>
-            <div className="big">{selected.title}</div>
-            <div style={{ marginTop: 4 }}>역할: {selected.roles.join(' · ')}</div>
-
-            <h4>발화 예시</h4>
-            {selected.utterances.length === 0 && <div className="legend">아직 발화 예시가 없어요. 고객 인터뷰에서 실제 요청 문장을 모아 주세요.</div>}
-            {selected.utterances.map((u, i) => (
-              <div key={i} className="utterance">{u}</div>
-            ))}
-            {adding ? (
-              <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                <input className="textbox" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="사용자가 실제로 하는 말" onKeyDown={(e) => e.key === 'Enter' && submitUtterance()} />
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <Button variant="primary" size="sm" onClick={submitUtterance}>추가</Button>
-                  <Button size="sm" onClick={() => setAdding(false)}>취소</Button>
-                </div>
-              </div>
-            ) : (
-              <Button onClick={() => setAdding(true)}>+ 발화 추가</Button>
-            )}
-
-            <h4>연결</h4>
-            <LinkList
-              items={[
-                ...(entity ? [{ to: `/plan/entities/${entity.id}`, label: `엔티티 · ${entity.name}` }] : []),
-                ...(selected.skillId ? [{ to: `/plan/skills/${selected.skillId}`, label: `스킬 · ${selected.skillId}`, mono: true }] : [{ to: '/plan/skills', label: '스킬 · 아직 연결되지 않음' }]),
-                { to: `/plan/evals?scenario=${selected.id}`, label: `평가 시나리오 ${selected.evalCount}개` },
-              ]}
-            />
-
-            <div className="quote-box" style={{ marginTop: 20 }}>
-              {selected.status === '합의됨' ? '고객 합의: 2026-12-11 · [고객 담당자]' : '고객 합의: [합의 일자] · [고객 담당자]'}
-            </div>
-          </>
-        )
-      }
+      aside={<div className="legend">우측 패널 · 준비 중</div>}
     >
       <PageHead
         title="시나리오 맵"
@@ -109,6 +71,46 @@ export default function ScenarioMapPage() {
           </div>
         ))}
       </div>
+
+      {selected && (
+        <div className="scenario-detail">
+          <div>
+            <h4>선택한 시나리오</h4>
+            <div className="big">{selected.title}</div>
+            <div style={{ marginTop: 4 }}>역할: {selected.roles.join(' · ')}</div>
+
+            <h4>발화 예시</h4>
+            {selected.utterances.length === 0 && <div className="legend">아직 발화 예시가 없어요. 고객 인터뷰에서 실제 요청 문장을 모아 주세요.</div>}
+            {selected.utterances.map((u, i) => (
+              <div key={i} className="utterance">{u}</div>
+            ))}
+            {adding ? (
+              <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
+                <input className="textbox" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="사용자가 실제로 하는 말" onKeyDown={(e) => e.key === 'Enter' && submitUtterance()} />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Button variant="primary" size="sm" onClick={submitUtterance}>추가</Button>
+                  <Button size="sm" onClick={() => setAdding(false)}>취소</Button>
+                </div>
+              </div>
+            ) : (
+              <Button onClick={() => setAdding(true)}>+ 발화 추가</Button>
+            )}
+          </div>
+          <div>
+            <h4>연결</h4>
+            <LinkList
+              items={[
+                ...(entity ? [{ to: `/plan/entities/${entity.id}`, label: `엔티티 · ${entity.name}` }] : []),
+                ...(selected.skillId ? [{ to: `/plan/skills/${selected.skillId}`, label: `스킬 · ${selected.skillId}`, mono: true }] : [{ to: '/plan/skills', label: '스킬 · 아직 연결되지 않음' }]),
+                { to: `/plan/evals?scenario=${selected.id}`, label: `평가 시나리오 ${selected.evalCount}개` },
+              ]}
+            />
+            <div className="quote-box" style={{ marginTop: 20 }}>
+              {selected.status === '합의됨' ? '고객 합의: 2026-12-11 · [고객 담당자]' : '고객 합의: [합의 일자] · [고객 담당자]'}
+            </div>
+          </div>
+        </div>
+      )}
 
       <p className="legend" style={{ marginTop: 20 }}>
         시나리오는 "사용자가 실제로 하는 요청"이에요. 각 시나리오는 엔티티(대상) 하나와 스킬(절차) 하나에 연결되고, 미리보기 · 검증에서 발화 예시별로 화면을 생성해 확인해요.{' '}

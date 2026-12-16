@@ -13,6 +13,7 @@ export function AppHeader() {
   const mode: 'task' | 'page' = pathname.startsWith('/page') ? 'page' : 'task';
 
   const tabs = [
+    { to: '/base', label: '베이스', active: pathname.startsWith('/base') },
     { to: '/plan/scenarios', label: '기획', active: isPlan },
     { to: '/design', label: '디자인', active: pathname.startsWith('/design') },
     { to: '/preview', label: '미리보기 · 검증', active: pathname.startsWith('/preview') },

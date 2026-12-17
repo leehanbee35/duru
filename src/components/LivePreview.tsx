@@ -19,7 +19,7 @@ const CLASS_TO_KEY: [string, string][] = [['a2-record', 'RecordCard'], ['a2-appr
 
 export function LivePreview() {
   const {
-    version, dirty, save, history, previewCaseId, setPreviewCase, components, permissions,
+    version, dirty, history, previewCaseId, setPreviewCase, components, permissions,
     entities, policies, skills, screens, scenarios, evals, agentBusy, composeScreens, confirmItem,
   } = useProject();
   const [inspect, setInspect] = useState<{ key: string; x: number; y: number } | null>(null);
@@ -83,12 +83,7 @@ export function LivePreview() {
         <h4>라이브 미리보기</h4>
         <span className="legend">{version} 기준</span>
       </div>
-      {dirty && (
-        <div className="live-dirty">
-          <span>저장 안 된 변경이 있어요.</span>
-          <Button size="sm" variant="primary" onClick={save}>변경 저장</Button>
-        </div>
-      )}
+      {dirty && <div className="live-dirty"><span>저장 안 된 변경이 있어요. 우측 아래 "반영하기"로 저장해요.</span></div>}
 
       <select className="textbox" value={current.id} onChange={(e) => setPreviewCase(e.target.value)} aria-label="발화 예시">
         {previewOptions(current, scenarios, evals).map((c) => <option key={c.id} value={c.id}>{c.utterance} ({c.label})</option>)}

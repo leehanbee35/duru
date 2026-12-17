@@ -1,14 +1,14 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { useProject, VIEWER_USERS } from '../store/ProjectContext';
-import { getFile, putFile, removeFile } from '../store/files';
-import { Button, FieldSelect, SectionHead } from './ui';
-import { CONTEXT_KINDS, type ContextDoc, type ContextKind } from '../data/project';
+import { putFile, removeFile } from '../store/files';
+import { Button, SectionHead } from './ui';
+import { type ContextDoc, type ContextKind } from '../data/project';
 
 const TEXT_EXT = /\.(txt|md|csv|json|tsv|log)$/i;
 const MAX_TEXT = 200_000;
 const ACCEPT = '.pdf,.docx,.doc,.xlsx,.xls,.pptx,.ppt,.hwp,.hwpx,.txt,.md,.csv,.json';
 
-/** 파일명으로 종류를 짐작한다. 틀리면 행에서 바꾼다. */
+/** 파일명으로 종류를 짐작한다. 사람이 고르지 않는다 — 에이전트가 읽을 때 본문으로 다시 판단한다. */
 function guessKind(name: string): ContextKind {
   if (/요구사항|요건|RFP|SRS/i.test(name)) return '요구사항 정의서';
   if (/용어|glossary/i.test(name)) return '용어집';
@@ -56,15 +56,6 @@ export function ContextBlock() {
     if (!doc.sample) void removeFile(doc.id).catch(() => undefined);
   };
 
-  const openFile = async (doc: ContextDoc) => {
-    const blob = await getFile(doc.id).catch(() => undefined);
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = doc.title; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
   const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); if (canEditBase) void addFiles(e.dataTransfer.files); };
 
   return (
@@ -75,7 +66,7 @@ export function ContextBlock() {
           <>
             <input ref={inputRef} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
             <Button size="sm" onClick={() => inputRef.current?.click()} disabled={busy > 0}>{busy > 0 ? '붙이는 중…' : '+ 파일 첨부'}</Button>
-            <Button size="sm" variant="primary" onClick={draftBase} disabled={agentBusy || docs.length === 0} title="첨부 자료를 읽고 아래 베이스 표를 씁니다">{agentBusy ? '에이전트가 읽는 중…' : '에이전트로 베이스 작성 ↓'}</Button>
+            <Button size="sm" variant="primary" onClick={draftBase} disabled={agentBusy || docs.length === 0} title="첨부한 자료를 에이전트가 읽고 아래 베이스 10개 항목의 초안을 씁니다">{agentBusy ? '에이전트가 읽는 중…' : '자료 읽고 베이스 초안 쓰기 ↓'}</Button>
           </>
         ) : undefined}
       />
@@ -90,7 +81,7 @@ export function ContextBlock() {
           <div className="context-empty">{canEditBase ? '여기에 파일을 끌어다 놓거나 "파일 첨부"를 눌러요.' : '첨부된 자료가 없어요.'}</div>
         ) : (
           <table className="table context-table">
-            <thead><tr><th className="fit">ID</th><th>파일</th><th className="fit">종류</th><th className="fit">크기</th><th className="fit">등록</th><th className="fit"></th></tr></thead>
+            <thead><tr><th className="fit">ID</th><th>파일</th><th className="fit">종류</th><th className="fit">크기</th><th className="fit">등록일</th><th className="fit"></th></tr></thead>
             <tbody>
               {docs.map((d) => (
                 <tr key={d.id}>
@@ -101,12 +92,11 @@ export function ContextBlock() {
                     {d.sample && <span className="tag" style={{ marginLeft: 8 }}>예시</span>}
                     {d.content && <span className="legend" style={{ marginLeft: 8 }}>본문 읽음 · {d.content.length.toLocaleString()}자</span>}
                   </td>
-                  <td className="fit">{canEditBase ? <FieldSelect value={d.kind} options={[...CONTEXT_KINDS]} onChange={(v) => setDocs((list) => list.map((x) => (x.id === d.id ? { ...x, kind: v } : x)))} /> : <span className="tag">{d.kind}</span>}</td>
+                  <td className="fit"><span className="tag" title="에이전트가 파일명 · 본문으로 판단한 종류">{d.kind}</span></td>
                   <td className="fit legend">{fmtSize(d.size)}</td>
                   <td className="fit legend">{d.addedBy} · {d.addedAt}</td>
                   <td className="fit">
                     <span className="row-actions">
-                      {!d.sample && <Button size="sm" onClick={() => void openFile(d)}>열기</Button>}
                       {canEditBase && <button type="button" className="row-del" aria-label="삭제" onClick={() => remove(d)}>×</button>}
                     </span>
                   </td>

@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button } from './ui';
+import { useProject } from '../store/ProjectContext';
+import { diffList, identityImpact } from '../data/cascade';
+
+/**
+ * 페이지 우측 하단에 떠 있는 "반영하기" 버튼. 저장 안 된 변경이 있을 때만 보인다.
+ * 누르면 팝업에서 바뀐 영역 · 베이스 변경의 영향 · 에이전트가 이어서 쓸 초안을 보여주고, 확인하면 저장한다.
+ */
+export function SaveFab() {
+  const { dirty, changedAreas, saved, identity, entities, save, discardChanges } = useProject();
+  const [open, setOpen] = useState(false);
+  if (!dirty) return null;
+
+  const impact = identityImpact(saved.identity, identity);
+  const addedDomains = diffList(saved.identity.domains, identity.domains).added.filter((d) => (entities.find((e) => e.name === d)?.fields.length ?? 0) === 0);
+  const addedRoles = diffList(saved.identity.roles, identity.roles).added;
+  const agentRuns = addedDomains.length > 0 || addedRoles.length > 0;
+
+  return (
+    <>
+      <button type="button" className="save-fab" onClick={() => setOpen(true)} title="저장 안 된 변경이 있어요">
+        반영하기<span className="save-fab-count">{changedAreas.length}</span>
+      </button>
+      {open && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setOpen(false)}>
+          <div className="modal save" role="dialog" aria-modal="true" aria-label="변경 반영" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head"><strong>변경 반영</strong><span className="legend">저장하면 새 버전이 되고, 미리보기 · 평가가 이 내용을 봐요.</span></div>
+            <div className="modal-body">
+              <div className="save-areas">
+                <span className="k">바뀐 영역</span>
+                <span className="chip-row">{changedAreas.map((a) => <span key={a} className="pill">{a}</span>)}</span>
+              </div>
+              {agentRuns && (
+                <div className="save-agent"><span className="dot agent" /><span>저장하면 에이전트가 {addedDomains.length > 0 && <>새 영역 {addedDomains.length}개의 엔티티 · 시나리오 · 화면 · 정책 · 스킬 · 평가 초안</>}{addedDomains.length > 0 && addedRoles.length > 0 && '과 '}{addedRoles.length > 0 && <>새 역할 {addedRoles.length}개의 권한 행</>}을 이어서 써요. 헤더 "확정 대기"에서 확인해요.</span></div>
+              )}
+              {impact.length > 0 && (
+                <div className="impact-panel">
+                  <div className="impact-head"><strong>베이스 변경이 바꾸는 것</strong></div>
+                  {impact.map((l) => (
+                    <div key={l.field} className="impact-row">
+                      <div className="k">{l.field}</div>
+                      <div className="v">
+                        <div className="change">{l.change}</div>
+                        <ul>{l.effects.map((e) => <li key={e}>{e}</li>)}</ul>
+                        <div className="where">{l.where.map((w) => <Link key={w.to} to={w.to} onClick={() => setOpen(false)}>{w.label}</Link>)}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="confirm-actions">
+                <Button onClick={() => { discardChanges(); setOpen(false); }}>변경 버리기</Button>
+                <Button onClick={() => setOpen(false)}>계속 편집</Button>
+                <Button variant="primary" onClick={() => { save(); setOpen(false); }}>{agentRuns ? '저장 · 에이전트 실행' : '저장'}</Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -23,15 +23,22 @@ export function IdentityStatement() {
 
 export function IdentityBlock() {
   const { identity, canEditBase, updateIdentity, saved, confirmBase } = useProject();
-  // 항목별 상태 점: 에이전트가 쓴 값 → 노랑, 고쳤거나 아직 확정 안 함 → 파랑, 확정 → 초록. 값을 다시 고치면 확정이 풀린다.
+  // 항목별 상태 점: 에이전트가 쓴 값 → 노랑, 담당자가 썼거나 고침(미확정) → 파랑, 확정 → 초록. 값을 다시 고치면 확정이 풀린다.
   const reviewOf = (key: keyof Identity): Review => {
     if (identity.agentDraft?.fields.includes(key)) return { origin: 'agent' };
     const changed = JSON.stringify(identity[key]) !== JSON.stringify(saved.identity[key]) || (identity.notes[key] ?? '') !== (saved.identity.notes[key] ?? '');
     const r = identity.fieldReview?.[key];
     return !changed && r?.confirmedAt ? r : { origin: 'human' };
   };
-  const set = <K extends keyof Identity>(key: K, v: Identity[K]) => updateIdentity((id) => ({ ...id, [key]: v }));
-  const setNote = (key: string, v: string) => updateIdentity((id) => ({ ...id, notes: { ...id.notes, [key]: v } }));
+  // 값을 고치면 그 항목은 담당자가 쓴 것: 에이전트 초안 표시에서 뺀다 (초안 → 담당자 작성 → 확정)
+  const set = <K extends keyof Identity>(key: K, v: Identity[K]) => updateIdentity((id) => {
+    const fields = id.agentDraft?.fields.filter((k) => k !== key) ?? [];
+    return { ...id, [key]: v, agentDraft: id.agentDraft ? (fields.length ? { ...id.agentDraft, fields } : undefined) : undefined };
+  });
+  const setNote = (key: string, v: string) => updateIdentity((id) => {
+    const fields = id.agentDraft?.fields.filter((k) => k !== key) ?? [];
+    return { ...id, notes: { ...id.notes, [key]: v }, agentDraft: id.agentDraft ? (fields.length ? { ...id.agentDraft, fields } : undefined) : undefined };
+  });
 
   /* 핵심 업무 영역은 에이전트가 베이스의 다른 값을 읽고 후보를 낸다. PL 은 고르기만 한다. */
   const [suggesting, setSuggesting] = useState(false);

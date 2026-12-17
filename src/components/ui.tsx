@@ -299,7 +299,7 @@ export function TagsField({ items, onChange, placeholder }: { items: string[]; o
   );
 }
 
-/* ───── 검토 상태 점: 노랑 에이전트 초안 · 파랑 사람 작성 · 초록 확정 ───── */
+/* ───── 검토 상태 점: 노랑 에이전트 초안 · 파랑 담당자 작성 · 초록 확정 ───── */
 export function StatusDot({ review, label }: { review?: Review; label?: boolean }) {
   const d = reviewDot(review);
   return (

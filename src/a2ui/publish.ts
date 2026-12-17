@@ -43,7 +43,7 @@ export function publishChecks(x: { screens: Screen[]; scenarios: Scenario[]; ent
   const passed = x.evals.filter((e) => e.result === '통과').length;
   const failed = x.evals.filter((e) => e.result === '실패').length;
   return [
-    { label: '저장 안 한 변경 없음', ok: !x.dirty, detail: x.dirty ? '헤더의 "변경 저장"을 먼저 누르세요' : '현재 원본과 같음' },
+    { label: '저장 안 한 변경 없음', ok: !x.dirty, detail: x.dirty ? '우측 아래 "반영하기"를 먼저 누르세요' : '현재 원본과 같음' },
     { label: '에이전트 초안 전부 확인', ok: drafts === 0, detail: drafts ? `노란 점 ${drafts}건 남음` : '남은 초안 없음', to: '/plan/scenarios' },
     { label: '모든 자산 확정(초록)', ok: unconfirmed === 0, detail: unconfirmed ? `확정 안 된 자산 ${unconfirmed}건` : '전부 확정', to: '/plan/base' },
     { label: '화면 영역 구성 채움', ok: emptyScreens.length === 0, detail: emptyScreens.length ? `${emptyScreens.map((s) => s.title).join(', ')} 비어 있음` : `${x.screens.length}개 화면 모두 구성됨`, to: '/page/screens' },

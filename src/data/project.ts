@@ -4,14 +4,14 @@ import { buildInboxMessages, SAMPLE_APPROVALS } from '../a2ui/messages';
 
 export type AgreeStatus = '합의됨' | '검토 중' | '초안';
 
-/** 누가 썼고 확정됐는지. 노랑(에이전트 초안) · 파랑(사람 작성) · 초록(확정) 점의 근거. */
+/** 누가 썼고 확정됐는지. 노랑(에이전트 초안) · 파랑(담당자 작성) · 초록(확정) 점의 근거. */
 export interface Review { origin: 'agent' | 'human'; confirmedBy?: string; confirmedAt?: string }
 export type ReviewDot = 'agent' | 'human' | 'confirmed';
 export function reviewDot(r?: Review): ReviewDot {
   if (r?.confirmedAt) return 'confirmed';
   return r?.origin === 'agent' ? 'agent' : 'human';
 }
-export const REVIEW_LABEL: Record<ReviewDot, string> = { agent: '에이전트 초안', human: '사람 작성', confirmed: '확정' };
+export const REVIEW_LABEL: Record<ReviewDot, string> = { agent: '에이전트 초안', human: '담당자 작성', confirmed: '확정' };
 /** 업무 영역 · 내부 역할은 베이스(아이덴티티)에서 정한다. 자유 문자열. */
 export type Domain = string;
 export type Role = string;
@@ -250,7 +250,7 @@ export interface Identity {
   contexts: ContextDoc[];
   /** 에이전트가 표를 썼고 아직 사람이 저장(확정)하지 않았다. 변경 저장하면 지워진다 */
   agentDraft?: { at: string; fields: (keyof Identity)[]; basis: string };
-  /** 항목별 확정 기록. 없으면 '사람 작성'(미확정) */
+  /** 항목별 확정 기록. 없으면 '담당자 작성'(미확정) */
   fieldReview?: Partial<Record<string, Review>>;
 }
 
@@ -744,7 +744,7 @@ export const customerAssets = [
   { name: 'API 목록', use: '스킬이 쓸 수 있는 도구 범위', status: '대기' },
 ];
 
-/* ───── 시드의 검토 상태: 합의된 것은 확정(초록), 나머지는 사람 작성(파랑) ───── */
+/* ───── 시드의 검토 상태: 합의된 것은 확정(초록), 나머지는 담당자 작성(파랑) ───── */
 const CONFIRMED: Review = { origin: 'human', confirmedBy: '기획 PL 이민호', confirmedAt: '2026-12-11' };
 for (const s of scenarios) s.review = s.status === '합의됨' ? CONFIRMED : { origin: 'human' };
 for (const e of entities) if (!e.review) e.review = e.id === 'ENT-APPROVAL' ? CONFIRMED : { origin: 'human' };

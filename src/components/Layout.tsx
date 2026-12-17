@@ -1,12 +1,13 @@
 import { Children, isValidElement, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { canEditPath, TAB_EDITORS, tabOfPath, useProject, VIEWER_ROLES, viewerLabel, type ViewerRole } from '../store/ProjectContext';
-import { Button, PageDetail, ReadOnlyContext } from './ui';
+import { PageDetail, ReadOnlyContext } from './ui';
+import { SaveFab } from './SaveFab';
 import { LivePreview } from './LivePreview';
 
 /* ───── 상단 헤더: 로고 · 프로젝트 · 탭 · 조립 방식 · 버전 ───── */
 export function AppHeader() {
-  const { dirty, projectName, save, viewerRole, setViewerRole, pendingDrafts } = useProject();
+  const { projectName, viewerRole, setViewerRole, pendingDrafts } = useProject();
   const { pathname } = useLocation();
   const [alertOpen, setAlertOpen] = useState(false);
 
@@ -36,13 +37,13 @@ export function AppHeader() {
       <div className="header-right">
         <span className="dot-legend" aria-label="점 색 설명">
           <span><span className="dot agent" />에이전트 초안</span>
-          <span><span className="dot human" />사람 작성</span>
+          <span><span className="dot human" />담당자 작성</span>
           <span><span className="dot confirmed" />확정</span>
         </span>
         {pendingDrafts.length > 0 && (
           <div className="alert-wrap">
             <button type="button" className="alert-btn" onClick={() => setAlertOpen((o) => !o)} aria-label="확정 대기 알림">
-              <span className="dot agent" />확정 대기 {pendingDrafts.length}
+              확정 대기 {pendingDrafts.length}
             </button>
             {alertOpen && (
               <div className="alert-menu" onMouseLeave={() => setAlertOpen(false)}>
@@ -56,7 +57,6 @@ export function AppHeader() {
             )}
           </div>
         )}
-        {dirty && <Button variant="primary" size="sm" onClick={save}>변경 저장</Button>}
         <label className="role-select">
           <span>테스트 권한</span>
           <select value={viewerRole} onChange={(e) => setViewerRole(e.target.value as ViewerRole)} aria-label="현재 권한">
@@ -95,6 +95,7 @@ export function Workspace({ side, aside, children }: { side?: ReactNode; aside?:
             {body}
           </div>
           {detail}
+          {!ro && <SaveFab />}
         </main>
         {right && <aside className="aside">{right}</aside>}
       </div>

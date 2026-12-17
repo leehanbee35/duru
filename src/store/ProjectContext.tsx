@@ -34,6 +34,8 @@ import {
 } from '../data/project';
 
 /** 마지막으로 "변경 저장"한 원본. 미리보기 · 평가는 이것만 본다. */
+const AREA_LABEL: Record<keyof Snapshot, string> = { identity: '베이스', scenarios: '시나리오', entities: '엔티티', policies: '정책 카드', skills: '업무 스킬', screens: '화면 정의', flows: '유저 플로우', evals: '평가 시나리오', permissions: '권한', tokens: '토큰', patterns: '공통 패턴', components: '컴포넌트' };
+
 export interface Snapshot {
   scenarios: Scenario[]; entities: Entity[]; policies: Policy[]; skills: Skill[]; screens: Screen[]; flows: Flow[];
   evals: EvalCase[]; permissions: PermissionRow[]; tokens: DesignTokens; patterns: string[]; components: DesignComponent[]; identity: Identity;
@@ -83,6 +85,8 @@ interface ProjectState {
   confirmItem: (kind: ReviewKind, id: string) => void;
   /** 에이전트 초안인데 아직 확정 안 된 항목. 헤더 알림 · 왼쪽 메뉴 점의 근거. */
   pendingDrafts: PendingDraft[];
+  /** 저장 안 된 변경이 있는 영역 이름(베이스 · 엔티티 …). 반영 팝업이 보여준다 */
+  changedAreas: string[];
   /** 에이전트가 초안을 쓰는 중(시뮬레이션) */
   agentBusy: boolean;
   /** 에이전트가 화면 JSON을 (다시) 쓴다. 결과는 에이전트 초안(노란 점)으로 들어오고 저장 안 된 변경이 된다. */
@@ -283,11 +287,12 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, [live]);
   const [previewCaseId, setPreviewCase] = useState<string | null>(null);
 
+  const changedAreas = useMemo(() => dirty ? (Object.keys(AREA_LABEL) as (keyof Snapshot)[]).filter((k) => JSON.stringify(live[k]) !== JSON.stringify(saved[k])).map((k) => AREA_LABEL[k]) : [], [dirty, live, saved]);
+
   /** 변경 저장: 지금 편집 중인 값을 원본으로 확정한다. 미리보기와 평가는 이 시점에 바뀐다. */
   const save = useCallback(() => {
     if (!dirty) return;
-    const LABEL: Record<keyof Snapshot, string> = { scenarios: '시나리오', entities: '엔티티', policies: '정책 카드', skills: '업무 스킬', screens: '화면 정의', flows: '유저 플로우', evals: '평가 시나리오', permissions: '권한', tokens: '토큰', patterns: '공통 패턴', components: '컴포넌트', identity: '베이스' };
-    const changed = (Object.keys(LABEL) as (keyof Snapshot)[]).filter((k) => JSON.stringify(live[k]) !== JSON.stringify(saved[k])).map((k) => LABEL[k]);
+    const changed = changedAreas;
     const next = bump(version);
     setHistory((h) => [{ version: next, at: new Date().toISOString().slice(0, 16).replace('T', ' '), changed: changed.length ? changed : ['변경 없음'], by: `${viewerRoleRef.current} ${VIEWER_USERS[viewerRoleRef.current]}` }, ...h]);
     const clean: Snapshot = live.identity.agentDraft ? { ...live, identity: { ...live.identity, agentDraft: undefined } } : live;
@@ -302,7 +307,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       const note = [addedDomains.length ? `영역 ${addedDomains.join(' · ')} 초안` : '', addedRoles.length ? `역할 ${addedRoles.join(' · ')} 권한` : ''].filter(Boolean).join(' · ');
       draftDomains(addedDomains, { auto: `에이전트 초안 · ${note}` });
     }
-  }, [dirty, live, saved, version, draftDomains]);
+  }, [dirty, live, saved, version, draftDomains, changedAreas]);
 
   const confirmPendingRef = useRef(false);
   const confirmBase = useCallback((key: keyof Identity) => {
@@ -434,11 +439,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ProjectState>(
     () => ({
       version, dirty, saved, history, previewCaseId, setPreviewCase, scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, customerAssets,
-      projectName: identity.name ?? project.name, identity, canEditBase, updateIdentity, viewerRole, setViewerRole, resolved, resetProject, discardChanges, confirmItem, pendingDrafts, agentBusy, composeScreens, confirmBase, draftDomains, draftBase,
+      projectName: identity.name ?? project.name, identity, canEditBase, updateIdentity, viewerRole, setViewerRole, resolved, resetProject, discardChanges, confirmItem, pendingDrafts, changedAreas, agentBusy, composeScreens, confirmBase, draftDomains, draftBase,
       save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty,
       updateEntity, updatePolicy, updateSkill, updateScenario, updateScreen, updateFlow, updateEval, setPermissions, updateToken, setTokens, updateComponent, setComponents, setPatterns,
     }),
-    [version, dirty, saved, history, previewCaseId, viewerRole, identity, canEditBase, updateIdentity, setViewerRole, resetProject, discardChanges, confirmItem, pendingDrafts, agentBusy, composeScreens, confirmBase, draftDomains, draftBase, scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, resolved, save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty, updateEntity, updatePolicy, updateSkill, updateScenario, updateScreen, updateFlow, updateEval, setPermissions, updateToken, setTokens, updateComponent, setComponents, setPatterns],
+    [version, dirty, saved, history, previewCaseId, viewerRole, identity, canEditBase, updateIdentity, setViewerRole, resetProject, discardChanges, confirmItem, pendingDrafts, changedAreas, agentBusy, composeScreens, confirmBase, draftDomains, draftBase, scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, resolved, save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty, updateEntity, updatePolicy, updateSkill, updateScenario, updateScreen, updateFlow, updateEval, setPermissions, updateToken, setTokens, updateComponent, setComponents, setPatterns],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

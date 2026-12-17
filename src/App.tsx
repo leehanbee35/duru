@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { AppHeader } from './components/Layout';
+import { TokensStyle } from './components/TokensStyle';
 import { UnsavedGuard } from './components/UnsavedGuard';
 import { ProjectProvider } from './store/ProjectContext';
 import BasePage from './pages/BasePage';
@@ -22,7 +23,8 @@ function Shell() {
   return (
     <ProjectProvider>
       <div className="app">
-        <AppHeader />
+      <TokensStyle />
+      <AppHeader />
         <UnsavedGuard />
         <Outlet />
       </div>

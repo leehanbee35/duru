@@ -7,7 +7,7 @@ import { IDENTITY_FIELDS, identityText, type Identity, type Review } from '../da
 
 /**
  * 베이스(아이덴티티). 기획에서만 쓴다.
- * 한 줄 정의 + 설명 글은 아래 표의 값으로 조립되고, 표의 값은 다른 페이지의 기준이 된다. 기획 PL · 디자인 PL만 고친다.
+ * 한 줄 정의 + 설명 글은 아래 표의 값으로 조립되고, 표의 값은 다른 페이지의 기준이 된다. 기획 PL만 고친다.
  */
 /** 맨 위 설명문. 확정된 표에서 자동으로 조립된다. */
 export function IdentityStatement() {
@@ -56,14 +56,6 @@ export function IdentityBlock() {
   return (
     <div className={`identity${canEditBase ? ' editable' : ''}`}>
       <SectionHead title={<>베이스 <span className="count">{IDENTITY_FIELDS.length}</span></>} />
-      {identity.agentDraft && (
-        <div className="identity-draft">
-          <span className="dot agent" />
-          <strong>에이전트가 쓴 베이스 초안</strong>
-          <span className="legend">{identity.agentDraft.at} · {identity.agentDraft.basis}</span>
-          <span className="legend">항목마다 값을 보고 "확정"을 누르면 그 항목이 저장되고 확정돼요.</span>
-        </div>
-      )}
       <table className="table identity-table">
         <thead><tr><th className="fit">항목</th><th>값</th><th>결정 사항</th><th className="fit">영향도</th><th className="fit">상태</th></tr></thead>
         <tbody>

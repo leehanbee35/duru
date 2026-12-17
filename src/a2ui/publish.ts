@@ -7,20 +7,55 @@ import { reviewDot } from '../data/project';
 
 const cssVarOf = (name: string) => `--${name.replace(/\./g, '-')}`;
 
-/** 디자인 토큰 → :root CSS 변수 */
-export function tokensCss(t: DesignTokens): string {
-  const line = (x: { name: string; value: string; label?: string; cssVar?: string }) => `  ${x.cssVar ?? cssVarOf(x.name)}: ${x.value};${x.label ? ` /* ${x.label} */` : ''}`;
-  return [
-    '/* 디자인 탭 · 토큰에서 자동 생성. 손으로 고치지 말고 토큰을 고치세요. */',
-    ':root {',
-    '  /* color */', ...t.color.map(line),
-    '  /* space */', ...t.space.map(line),
-    '  /* radius */', ...t.radius.map(line),
-    '  /* type */', ...t.type.map(line),
-    '}',
-    '',
-    `body { font-family: 'Pretendard Variable', Pretendard, sans-serif; color: var(${t.color[0]?.cssVar ?? cssVarOf(t.color[0]?.name ?? 'color.primary')}); }`,
-  ].join('\n');
+/** 디자인 토큰 → CSS 변수. 납품 패키지는 :root, 솔루션 미리보기는 .a2ui-host 범위로 같은 내용을 주입한다. */
+export function tokensCss(t: DesignTokens, scope: ':root' | '.a2ui-host' = ':root'): string {
+  const lines: string[] = [];
+  const line = (x: { name: string; value: string; label?: string }) => lines.push(`  ${cssVarOf(x.name)}: ${x.value};${x.label ? ` /* ${x.label} */` : ''}`);
+  lines.push('  /* color */');
+  const rawDone = new Set<string>();
+  for (const c of t.color) {
+    if (c.cssVar) { if (!rawDone.has(c.cssVar)) { rawDone.add(c.cssVar); lines.push(`  ${c.cssVar}: ${c.value};`); } lines.push(`  ${cssVarOf(c.name)}: var(${c.cssVar});${c.label ? ` /* ${c.label} */` : ''}`); } else line(c);
+  }
+  lines.push('  /* space */'); t.space.forEach(line);
+  lines.push('  /* radius */'); t.radius.forEach(line);
+  lines.push('  /* type */');
+  const font = t.type.find((x) => x.name === 'type.font');
+  if (font) lines.push(`  --font-sans: ${font.value};`);
+  for (const x of t.type) {
+    if (x.name === 'type.font') continue;
+    const key = cssVarOf(x.name);
+    const px = x.value.match(/(\d+)px/)?.[1];
+    const weight = x.value.match(/\((\d{3})\)/)?.[1];
+    const lh = x.value.match(/[Ll]ine-height\s*(\d+)px/)?.[1];
+    lines.push(`  ${key}: ${x.value.replace(/\s*\/\s*/g, ' / ')};${x.label ? ` /* ${x.label} */` : ''}`);
+    if (px) lines.push(`  ${key}-size: ${px}px;`);
+    if (weight) lines.push(`  ${key}-weight: ${weight};`);
+    if (lh) lines.push(`  ${key}-lh: ${lh}px;`);
+  }
+  const has = (n: string) => t.type.some((x) => x.name === n && /\d+px/.test(x.value));
+  lines.push('  /* 글자 크기 별칭 (런타임 CSS가 쓴다) */');
+  if (has('type.caption')) { lines.push('  --text-xs: var(--type-caption-size);'); lines.push('  --text-s: var(--type-caption-size);'); }
+  if (has('type.body')) lines.push('  --text-m: var(--type-body-size);');
+  if (has('type.h2')) lines.push('  --text-l: var(--type-h2-size);');
+  if (has('type.h1')) lines.push('  --text-xl: var(--type-h1-size);');
+  const head = scope === ':root'
+    ? ['/* tokens.css — 디자인 탭 · 토큰에서 자동 생성. 손으로 고치지 말고 토큰을 고치세요. */', ':root {']
+    : ['/* 솔루션 미리보기용. 납품 tokens.css와 같은 값을 .a2ui-host 범위에 준다. */', '.a2ui-host {'];
+  const tail = scope === ':root' ? ['}', '', 'body { margin: 0; font-family: var(--font-sans); color: var(--color-text); background: var(--color-surface); }'] : ['}'];
+  return [...head, ...lines, ...tail].join('\n');
+}
+
+/** tokens.css가 정의하는 변수 이름들 */
+export function tokenVarNames(t: DesignTokens): Set<string> {
+  return new Set([...tokensCss(t).matchAll(/^\s*(--[a-z0-9-]+):/gim)].map((m) => m[1]));
+}
+
+/** CSS 본문이 참조하는 변수 중 토큰에 없는 것. 비어 있어야 미리보기 = 납품 화면이다. */
+export function missingTokenVars(css: string, t: DesignTokens): string[] {
+  const defined = tokenVarNames(t);
+  const body = css.replace(/\/\*[\s\S]*?\*\//g, ''); // 주석 속 예시(var(--token))는 세지 않는다
+  const used = new Set([...body.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]));
+  return [...used].filter((v) => !defined.has(v)).sort();
 }
 
 /** 디자인 토큰 → W3C DTCG 비슷한 JSON */
@@ -34,7 +69,9 @@ export function tokensJson(t: DesignTokens): string {
 export interface PublishCheck { label: string; ok: boolean; detail: string; to?: string }
 
 /** 배포 전 점검표. 전부 통과해야 빌드 완료다. */
-export function publishChecks(x: { screens: Screen[]; scenarios: Scenario[]; entities: Entity[]; skills: Skill[]; policies: Policy[]; evals: EvalCase[]; tokens: DesignTokens; dirty: boolean }): PublishCheck[] {
+export function publishChecks(x: { screens: Screen[]; scenarios: Scenario[]; entities: Entity[]; skills: Skill[]; policies: Policy[]; evals: EvalCase[]; tokens: DesignTokens; dirty: boolean; components?: { key: string; name: string }[]; catalogKeys?: Set<string>; runtimeCss?: string }): PublishCheck[] {
+  const missingVars = x.runtimeCss ? missingTokenVars(x.runtimeCss, x.tokens) : [];
+  const notInCatalog = x.components && x.catalogKeys ? x.components.filter((c) => !x.catalogKeys!.has(c.key)) : [];
   const drafts = [...x.scenarios, ...x.entities, ...x.screens, ...x.skills, ...x.policies].filter((a) => reviewDot(a.review) === 'agent').length;
   const unconfirmed = [...x.scenarios, ...x.entities, ...x.screens, ...x.skills, ...x.policies].filter((a) => reviewDot(a.review) !== 'confirmed').length;
   const emptyScreens = x.screens.filter((s) => s.sections.length === 0);
@@ -50,6 +87,8 @@ export function publishChecks(x: { screens: Screen[]; scenarios: Scenario[]; ent
     { label: '화면 JSON(A2UI) 있음', ok: noJson.length === 0, detail: noJson.length ? `없음: ${noJson.map((s) => s.title).join(', ')} · 미리보기에서 "AI로 화면 만들기"` : `${live.length}개 화면 모두 있음`, to: noJson[0] ? `/page/screens/${noJson[0].id}` : '/page/screens' },
     { label: '평가 시나리오 통과', ok: failed === 0 && passed === x.evals.length && x.evals.length > 0, detail: `통과 ${passed} / ${x.evals.length}${failed ? ` · 실패 ${failed}` : ''}`, to: '/plan/evals' },
     { label: '디자인 토큰 정의', ok: x.tokens.color.length > 0 && x.tokens.type.length > 0, detail: `색 ${x.tokens.color.length} · 간격 ${x.tokens.space.length} · 모서리 ${x.tokens.radius.length} · 글자 ${x.tokens.type.length}`, to: '/design?tab=토큰' },
+    { label: '런타임 CSS 변수가 토큰에 있음', ok: missingVars.length === 0, detail: missingVars.length ? `토큰에 없는 변수: ${missingVars.join(', ')} · 납품 화면에서 값이 비어요` : '런타임 CSS가 쓰는 변수 전부 tokens.css에 있음 · 미리보기 = 납품 화면', to: '/publish?tab=런타임' },
+    { label: '컴포넌트 전부 카탈로그에 있음', ok: notInCatalog.length === 0, detail: notInCatalog.length ? `카탈로그 구현 없음: ${notInCatalog.map((c) => c.key).join(', ')} · 에이전트가 이 컴포넌트로 화면을 못 그려요` : '디자인 컴포넌트 전부 A2UI 카탈로그(기본 + 도메인)에 있음', to: '/publish?tab=카탈로그' },
   ];
 }
 

@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../components/Layout';
-import { Button, PageDetail, PageHead, SectionHead, SourceModal, Tabs, Tag } from '../components/ui';
+import { Button, PageDetail, PageHead, SectionHead, SourceModal, Tag } from '../components/ui';
 import { useProject } from '../store/ProjectContext';
-import { catalogDocument, DOMAIN_COMPONENTS } from '../a2ui/catalog';
+import { BASIC_NAMES, CATALOG_ID, catalogDocument, DOMAIN_COMPONENTS, DOMAIN_PROPS } from '../a2ui/catalog';
+import { agentsMd, buildPackageFiles, downloadPackage, packageFileName, RUNTIME_FILES, runtimeCss, sha256, type PackageInput } from '../a2ui/package';
 import { entityMarkdown, policyMarkdown, pretty, screenSpecMarkdown, skillMarkdown } from '../a2ui/source';
 import { publishChecks, qualityChecks, tokensCss, tokensJson, type QualityGroup } from '../a2ui/publish';
 
-const TABS = ['점검', '토큰', '컴포넌트', '패키지'] as const;
+const TABS = ['점검', '카탈로그', '런타임', '토큰', '컴포넌트', '패키지'] as const;
+const CATALOG_KEYS = new Set([...BASIC_NAMES, ...DOMAIN_COMPONENTS.map((c) => c.name)]);
 const MANUAL_KEY = 'duru:build-manual-checks';
 type Tab = (typeof TABS)[number];
 
@@ -19,8 +21,8 @@ export default function PublishPage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : '점검';
   const setTab = (t: string) => setParams((p) => { p.set('tab', t); return p; });
-  const { dirty, tokens, screens, entities, scenarios, skills, policies, evals, identity } = useProject();
-  const checks = useMemo(() => publishChecks({ screens, scenarios, entities, skills, policies, evals, tokens, dirty }), [screens, scenarios, entities, skills, policies, evals, tokens, dirty]);
+  const { dirty, tokens, screens, entities, scenarios, skills, policies, evals, identity, components } = useProject();
+  const checks = useMemo(() => publishChecks({ screens, scenarios, entities, skills, policies, evals, tokens, dirty, components, catalogKeys: CATALOG_KEYS, runtimeCss }), [screens, scenarios, entities, skills, policies, evals, tokens, dirty, components]);
   const [manual, setManual] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem(MANUAL_KEY) ?? '{}'); } catch { return {}; } });
   useEffect(() => { localStorage.setItem(MANUAL_KEY, JSON.stringify(manual)); }, [manual]);
   const quality = useMemo<QualityGroup[]>(() => qualityChecks({ identity, screens, entities, tokens }).map((g) => ({ ...g, items: g.items.map((i) => (i.manual ? { ...i, ok: !!manual[i.key] } : i)) })), [identity, screens, entities, tokens, manual]);
@@ -37,11 +39,12 @@ export default function PublishPage() {
         meta="점검 → 토큰 → 컴포넌트 → 패키지 · 화면은 에이전트가 조립해요"
         actions={<Button variant="primary" disabled={okCount < total} onClick={() => setTab('패키지')}>{okCount < total ? `점검 ${total - okCount}건 남음` : '배포 패키지 만들기'}</Button>}
       />
-      <Tabs items={[...TABS]} value={tab} onChange={setTab} />
       {tab === '점검' && <ChecksTab checks={checks} quality={quality} onManual={(key, v) => setManual((m) => ({ ...m, [key]: v }))} />}
+      {tab === '카탈로그' && <CatalogTab />}
+      {tab === '런타임' && <RuntimeTab />}
       {tab === '토큰' && <TokensTab />}
       {tab === '컴포넌트' && <ComponentsTab />}
-      {tab === '패키지' && <PackageTab />}
+      {tab === '패키지' && <PackageTab allOk={okCount === total} remaining={total - okCount} />}
     </Workspace>
   );
 }
@@ -119,8 +122,103 @@ function ComponentsTab() {
 }
 
 
-function PackageTab() {
-  const { version, entities, policies, skills, scenarios, evals, tokens, screens } = useProject();
+
+/** 고객사 에이전트가 화면을 조립할 때 보는 부품 목록. 기본(A2UI v1.0 표준) + 도메인(우리가 구현). */
+function CatalogTab() {
+  const { components, screens } = useProject();
+  const [open, setOpen] = useState(false);
+  const usedBy = (name: string) => screens.filter((s) => s.a2ui && JSON.stringify(s.a2ui.messages).includes(`"component":"${name}"`));
+  return (
+    <>
+      <div className="legend" style={{ marginBottom: 16 }}>화면은 이 목록에 있는 컴포넌트로만 조립돼요. 여기 없는 건 에이전트가 못 그려요. 미리보기와 납품 런타임이 같은 catalog.tsx 를 써요.</div>
+      <div className="panel" style={{ marginBottom: 20 }}>
+        <div className="kv-row"><span>카탈로그 ID</span><span className="v mono" style={{ fontSize: 12 }}>{CATALOG_ID}</span></div>
+        <div className="kv-row"><span>프로토콜</span><span className="v">A2UI 1.0</span></div>
+        <div className="kv-row"><span>구성</span><span className="v">기본 {BASIC_NAMES.length} · 도메인 {DOMAIN_COMPONENTS.length}</span></div>
+        <div style={{ marginTop: 8 }}><Button size="sm" view onClick={() => setOpen(true)}>catalog.json 보기</Button></div>
+      </div>
+      <SectionHead title={<>도메인 컴포넌트 <span className="count">{DOMAIN_COMPONENTS.length}</span></>} />
+      <table className="table">
+        <thead><tr><th className="fit">코드명</th><th className="fit">디자인 컴포넌트</th><th>props</th><th className="fit">쓰는 화면</th></tr></thead>
+        <tbody>
+          {DOMAIN_COMPONENTS.map((c) => {
+            const d = components.find((x) => x.key === c.name);
+            const used = usedBy(c.name);
+            return (
+              <tr key={c.name}>
+                <td className="fit"><strong>{c.name}</strong></td>
+                <td className="fit">{d ? <Link to={`/design?tab=컴포넌트&cmp=${d.id}`}>{d.name}</Link> : <Tag tone="warn">디자인에 없음</Tag>}</td>
+                <td className="mono" style={{ fontSize: 12 }}>{(DOMAIN_PROPS[c.name] ?? []).join(' · ') || '—'}</td>
+                <td className="fit">{used.length ? used.map((s) => <Link key={s.id} to={`/page/screens/${s.id}`} style={{ marginRight: 8 }}>{s.title}</Link>) : <span className="legend">—</span>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <SectionHead title={<>기본 컴포넌트 <span className="count">{BASIC_NAMES.length}</span></>} />
+      <div className="chip-row" style={{ flexWrap: 'wrap', gap: 6 }}>
+        {BASIC_NAMES.map((n) => { const used = usedBy(n).length; return <span key={n} className="pill" title={used ? `${used}개 화면에서 사용` : '아직 안 씀'}>{n}{used ? <span className="count" style={{ marginLeft: 4 }}>{used}</span> : null}</span>; })}
+      </div>
+      <SourceModal title="catalog.json" open={open} onClose={() => setOpen(false)} sources={[{ label: 'catalog.json (A2UI v1.0)', text: pretty(catalogDocument()) }]} />
+    </>
+  );
+}
+
+/** 납품 런타임. 미리보기와 같은 파일이 그대로 나간다는 걸 해시로 보여준다. */
+function RuntimeTab() {
+  const { identity, version, history, screens, scenarios, entities, policies, skills, evals, tokens, components } = useProject();
+  const input: PackageInput = { identity, version, history, screens, scenarios, entities, policies, skills, evals, tokens, components };
+  const [hashes, setHashes] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<'agents' | string | null>(null);
+  useEffect(() => { let alive = true; void Promise.all(RUNTIME_FILES.map(async (f) => [f.path, await sha256(f.text)] as const)).then((e) => { if (alive) setHashes(Object.fromEntries(e)); }); return () => { alive = false; }; }, []);
+  const file = RUNTIME_FILES.find((f) => f.path === open);
+  return (
+    <>
+      <div className="legend" style={{ marginBottom: 16 }}>패키지에 들어가는 실행기예요. 받은 쪽에서 <code>cd runtime && npm install && npm run dev</code> 하면 미리보기와 같은 화면이 떠요. "미리보기와 동일" 표시가 붙은 파일은 지금 이 솔루션의 미리보기가 쓰는 파일 그대로예요.</div>
+      <table className="table">
+        <thead><tr><th>파일</th><th>역할</th><th className="fit">줄</th><th className="fit">sha-256</th><th className="fit"></th></tr></thead>
+        <tbody>
+          {RUNTIME_FILES.map((f) => (
+            <tr key={f.path}>
+              <td className="mono" style={{ fontSize: 12 }}>{f.path}{f.shared && <Tag tone="ok">미리보기와 동일</Tag>}</td>
+              <td className="legend">{f.role}</td>
+              <td className="fit">{f.text.split('\n').length}</td>
+              <td className="fit mono" style={{ fontSize: 12 }} title={hashes[f.path]}>{hashes[f.path]?.slice(0, 12) ?? '…'}</td>
+              <td className="fit"><Button size="sm" view onClick={() => setOpen(f.path)}>보기</Button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="panel-grid c2" style={{ marginTop: 20 }}>
+        <div className="panel">
+          <SectionHead title="AGENTS.md" action={<Button size="sm" view onClick={() => setOpen('agents')}>보기</Button>} />
+          <div className="legend">패키지를 받은 에이전트가 지킬 규칙. 런타임 파일 수정 금지 · 카탈로그 밖 컴포넌트 금지 · 토큰 변수만 사용 · 베이스의 "하지 않는 것". 베이스가 바뀌면 같이 바뀌어요.</div>
+        </div>
+        <div className="panel">
+          <SectionHead title="같은 화면이 되는 조건" />
+          <ul className="legend" style={{ display: 'grid', gap: 6 }}>
+            <li>렌더러 · 카탈로그 · 컴포넌트 CSS가 같은 파일 (위 해시)</li>
+            <li>tokens.css 가 같은 생성기에서 나옴 (미리보기도 이 값을 주입)</li>
+            <li>@a2ui/react · web_core 버전 고정 (runtime/package.json)</li>
+            <li>화면은 screens/*.json 을 그대로 그림 · 화면별 코드 없음</li>
+          </ul>
+        </div>
+      </div>
+      <SourceModal title={open === 'agents' ? 'AGENTS.md' : (open ?? '')} open={!!open} onClose={() => setOpen(null)} sources={open === 'agents' ? [{ label: 'AGENTS.md', text: agentsMd(input) }] : file ? [{ label: file.path, text: file.text }] : []} />
+    </>
+  );
+}
+
+function PackageTab({ allOk, remaining }: { allOk: boolean; remaining: number }) {
+  const { version, entities, policies, skills, scenarios, evals, tokens, screens, identity, history, components } = useProject();
+  const input: PackageInput = { identity, version, history, screens, scenarios, entities, policies, skills, evals, tokens, components };
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState<{ at: string; count: number; kb: number } | null>(null);
+  const download = async () => {
+    setBusy(true);
+    try { const r = await downloadPackage(input, { draft: !allOk, remainingChecks: remaining }); setLast({ at: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }), count: r.count, kb: Math.round(r.bytes / 1024) }); } finally { setBusy(false); }
+  };
+  const fileCount = buildPackageFiles(input).length + 1;
   const [open, setOpen] = useState<string | null>(null);
   const items = [
     { key: 'skills', name: '스킬', count: skills.length, format: 'SKILL.md (frontmatter + 절차)', to: '/plan/skills', text: skills.map((s) => skillMarkdown(s, scenarios.find((x) => x.id === s.scenarioId))).join('\n\n---\n\n') },
@@ -131,11 +229,17 @@ function PackageTab() {
     { key: 'components', name: '코드 컴포넌트', count: DOMAIN_COMPONENTS.length, format: 'React (@a2ui/react createComponentImplementation)', to: '/publish?tab=컴포넌트', text: DOMAIN_COMPONENTS.map((c) => `export const ${c.name} = createComponentImplementation(${c.name}Api, …)`).join('\n') },
     { key: 'tokens', name: '디자인 토큰', count: tokens.color.length + tokens.space.length + tokens.radius.length + tokens.type.length, format: 'tokens.css + tokens.json', to: '/publish?tab=토큰', text: `${tokensCss(tokens)}\n\n/* tokens.json */\n${tokensJson(tokens)}` },
     { key: 'evals', name: '평가 시나리오', count: evals.length, format: 'JSON', to: '/plan/evals', text: pretty(evals) },
+    { key: 'runtime', name: '런타임 (실행기)', count: RUNTIME_FILES.length + 1, format: 'Vite + @a2ui/react · 미리보기와 같은 파일', to: '/publish?tab=런타임', text: RUNTIME_FILES.map((f) => `// ${f.path}\n${f.text}`).join('\n\n') },
+    { key: 'agents', name: 'AGENTS.md · README', count: 2, format: 'Markdown', to: '/publish?tab=런타임', text: agentsMd(input) },
   ];
   const current = items.find((i) => i.key === open);
   return (
     <>
-      <p className="legend" style={{ marginBottom: 20 }}>솔루션은 자산을 만들고, 화면은 고객사 에이전트가 이 패키지에서 조립해요. 화면별 코드는 없어요.</p>
+      <p className="legend" style={{ marginBottom: 16 }}>솔루션은 자산을 만들고, 화면은 고객사 에이전트가 이 패키지에서 조립해요. 화면별 코드는 없어요. 런타임이 같이 들어가서 받자마자 미리보기와 같은 화면이 떠요.</p>
+      <div className="panel" style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
+        <Button variant={allOk ? 'primary' : 'default'} disabled={busy} onClick={() => void download()} title={packageFileName(input, !allOk)}>{busy ? '만드는 중…' : allOk ? '패키지 내려받기 (.zip)' : '초안 패키지 내려받기 (.zip)'}</Button>
+        <span className="legend">{allOk ? `${packageFileName(input)} · 파일 ${fileCount}개` : <>점검 <Link to="/publish?tab=점검">{remaining}건</Link>이 아직 빨개요. 지금 받으면 파일명에 -draft 가 붙고 manifest 에 미완료로 기록돼요. · 파일 {fileCount}개</>}{last && ` · 마지막 ${last.at} · ${last.count}개 · ${last.kb} KB`}</span>
+      </div>
       <table className="table">
         <thead><tr><th>자산</th><th className="fit">수량</th><th className="fit">형식</th><th className="fit">상태</th><th className="fit"></th></tr></thead>
         <tbody>
@@ -162,6 +266,10 @@ function PackageTab() {
 ├── screens/           SCR-APV-001.json, SCR-APV-001.md … (A2UI 화면 · 코드 아님)
 ├── tokens/            tokens.css, tokens.json
 ├── evals/             evals.json
+├── ia/                sitemap.json
+├── runtime/           실행기 · src/runtime/{catalog.tsx, Renderer.tsx, runtime.css} = 미리보기와 같은 파일
+├── AGENTS.md          에이전트 규칙 · README.md 실행 방법
+├── manifest.json      런타임 파일 sha-256 · 수량 · 라이브러리 버전
 └── CHANGELOG.md`}</pre>
       </div>
 

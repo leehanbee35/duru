@@ -1,15 +1,12 @@
-import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { TaskPlanSide, Workspace } from '../../components/Layout';
-import { AiPanel, Button, ConfirmControl, Field, FieldArea, FieldSelect, ItemStrip, LinkList, PageDetail, PageHead, SectionHead, SourceModal, StatusDot } from '../../components/ui';
+import { AiPanel, Button, ConfirmControl, Field, FieldArea, FieldSelect, ItemStrip, LinkList, PageDetail, PageHead, SectionHead, StatusDot } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import type { Policy } from '../../data/project';
-import { policyMarkdown } from '../../a2ui/source';
 
 export default function PolicyPage() {
   const { id } = useParams();
   const { policies, updatePolicyApply, updatePolicy, confirmItem } = useProject();
-  const [showSource, setShowSource] = useState(false);
 
   if (!id) return <Navigate to={`/plan/policies/${policies[0].id}`} replace />;
   const policy = policies.find((p) => p.id === id);
@@ -26,11 +23,6 @@ export default function PolicyPage() {
       <PageHead
         eyebrow={<span className="edit-row" style={{ marginBottom: 0 }}><span className="fixed">{policy.id} · {policy.version} · 소유:</span><Field size="sm" width={120} value={policy.owner} onChange={(v) => patch((p) => ({ ...p, owner: v }))} /></span>}
         title={<><Field size="title" value={policy.title} onChange={(v) => patch((p) => ({ ...p, title: v }))} /> <ConfirmControl review={policy.review} onConfirm={() => confirmItem('policy', policy.id)} /></>}
-        actions={
-          <>
-            <Button view onClick={() => setShowSource(true)}>AI용 원본 보기</Button>
-          </>
-        }
       />
 
       <div className="panel">
@@ -79,7 +71,6 @@ export default function PolicyPage() {
       </table>
       <div style={{ marginTop: 8 }}><button type="button" className="strip-add" onClick={() => patch((p) => ({ ...p, decisionTable: [...p.decisionTable, { amount: '', budget: '', result: '' }] }))}>+ 행 추가</button></div>
 
-      <SourceModal title={`AI용 원본 · ${policy.id}`} open={showSource} onClose={() => setShowSource(false)} sources={[{ label: 'Markdown', text: policyMarkdown(policy) }]} />
       <PageDetail>
         {policy.aiCheck && (
           <AiPanel eyebrow={policy.aiCheck.title} message={policy.aiCheck.message} link={{ to: `/plan/policies/${policy.aiCheck.link}`, label: '두 정책 나란히 보기' }} />

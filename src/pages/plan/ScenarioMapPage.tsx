@@ -34,10 +34,7 @@ export default function ScenarioMapPage() {
         title="시나리오 맵"
         meta={`${identity.industry} ${identity.serviceType} · ${identity.user} 관점 · 업무 영역 ${domainCount} · 시나리오 ${scenarios.length}`}
         actions={
-          <>
-            <Button>고객 자료에서 추출</Button>
-            <Button variant="primary">+ 시나리오</Button>
-          </>
+          <Button variant="primary">+ 시나리오</Button>
         }
       />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>

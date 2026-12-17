@@ -4,12 +4,12 @@ import { NavGroup, Workspace } from '../components/Layout';
 import { AiPanel, Button, Field, FieldSelect, InfoBox, ListEditor, PageDetail, PageHead, SectionHead, SourceModal, Tabs, Tag, TagsField } from '../components/ui';
 import { ComponentSample } from '../components/ComponentSample';
 import { useProject } from '../store/ProjectContext';
-import { DOMAIN_COMPONENTS } from '../a2ui/catalog';
+import { BASIC_NAMES, DOMAIN_COMPONENTS } from '../a2ui/catalog';
 import type { ComponentCategory, DesignComponent, DesignToken, DesignTokens } from '../data/project';
 
 const TABS = ['베이스', '토큰', '컴포넌트', '업무 공통 패턴'];
 const CATEGORIES: ComponentCategory[] = ['기본 요소', '업무 공통 패턴', '도메인 컴포넌트'];
-const BASIC_KEYS = new Set(['Text', 'Image', 'Icon', 'Video', 'AudioPlayer', 'Row', 'Column', 'List', 'Card', 'Tabs', 'Modal', 'Divider', 'Button', 'TextField', 'CheckBox', 'ChoicePicker', 'Slider', 'DateTimeInput']);
+const BASIC_KEYS = new Set(BASIC_NAMES);
 const DESIGN_RULES = ['화면을 그리지 않는다. 토큰과 컴포넌트 명세만 작성한다', '기본 요소는 A2UI 기본 카탈로그를 그대로 쓰고 토큰으로만 덮어쓴다', '도메인 컴포넌트의 Variant는 엔티티 상태와 1:1로 맞춘다', '피그마는 원본이 아니라 미리보기. 원본은 공통 원본 저장소'];
 
 export default function DesignPage() {

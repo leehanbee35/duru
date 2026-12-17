@@ -3,7 +3,7 @@
  * 서버가 생기기 전까지의 임시 보관. 나중에 서버 API로 바꿀 때 이 파일의 load/save만 교체하면 된다.
  * - 함수 값(엔티티 aiSuggestion.apply)은 JSON에 남지 않으므로 복원 시 시드에서 다시 붙인다.
  */
-import { commonEntities, entities as seedEntities, identity as seedIdentity, screens as seedScreens } from '../data/project';
+import { commonEntities, designTokens as seedTokens, entities as seedEntities, identity as seedIdentity, screens as seedScreens } from '../data/project';
 import type { Entity, Screen } from '../data/project';
 
 export const STORAGE_KEY = 'duru:project:v1';
@@ -47,6 +47,9 @@ export function loadPersisted<S extends { entities: Entity[]; screens: Screen[];
     data.saved = { ...data.saved, entities: rehydrateEntities(data.saved.entities), screens: rehydrateScreens(data.saved.screens ?? []) };
     // 예전 저장본엔 프로젝트명이 없을 수 있다.
     for (const snap of [data.live, data.saved]) {
+      // 런타임 CSS가 쓰는 토큰이 생기기 전 저장본: 시드에 있는 토큰을 이름 기준으로 채운다(값은 사용자가 고친 것 유지)
+      const tk = (snap as unknown as { tokens?: Record<string, { name: string }[]> }).tokens;
+      if (tk) for (const g of Object.keys(seedTokens) as (keyof typeof seedTokens)[]) { const list = tk[g] ?? []; tk[g] = [...list, ...seedTokens[g].filter((s) => !list.some((x) => x.name === s.name))]; }
       if (!snap.identity.name) snap.identity = { ...snap.identity, name: seedIdentity.name };
       // 항목별 확정이 생기기 전 저장본: 베이스 전체 확정자 · 날짜를 모든 항목에 옮긴다
       const idn = snap.identity as { fieldReview?: Record<string, unknown>; fixedBy?: string; fixedAt?: string; agentDraft?: { fields: string[] } };

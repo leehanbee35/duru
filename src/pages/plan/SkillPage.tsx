@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { TaskPlanSide, Workspace } from '../../components/Layout';
-import { AiPanel, Button, ConfirmControl, Field, FieldArea, ItemStrip, LinkList, ListEditor, PageDetail, PageHead, SourceModal, StatusDot } from '../../components/ui';
+import { AiPanel, Button, ConfirmControl, Field, FieldArea, ItemStrip, LinkList, ListEditor, PageDetail, PageHead, StatusDot } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import type { Skill } from '../../data/project';
-import { skillMarkdown } from '../../a2ui/source';
 import { PREVIEW_CASES } from '../../a2ui/messages';
 
 export default function SkillPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { skills, scenarios, policies, addSkillStep, resolveSuggestion, resolved, runEvals, evals, updateSkill, setPreviewCase, confirmItem } = useProject();
-  const [showSource, setShowSource] = useState(false);
 
   const skill = skills.find((s) => s.id === id);
   const scenario = scenarios.find((s) => s.id === skill?.scenarioId);
@@ -38,11 +36,6 @@ export default function SkillPage() {
       <PageHead
         eyebrow={`시나리오 "${scenario?.title ?? skill.scenarioId}"`}
         title={<><span className="mono">{skill.id}</span> <ConfirmControl review={skill.review} onConfirm={() => confirmItem('skill', skill.id)} /></>}
-        actions={
-          <>
-            <Button view onClick={() => setShowSource(true)}>AI용 원본 보기</Button>
-          </>
-        }
       />
 
       <div className="panel">
@@ -90,15 +83,6 @@ export default function SkillPage() {
         </div>
       </div>
 
-      <SourceModal
-        title={`AI용 원본 · ${skill.id}`}
-        open={showSource}
-        onClose={() => setShowSource(false)}
-        sources={[
-          { label: 'SKILL.md', text: skillMarkdown(skill, scenario) },
-          { label: '적용 정책', text: skill.policies.map((p) => policies.find((x) => x.id === p)?.title ?? p).join('\n') || '없음' },
-        ]}
-      />
       <PageDetail>
         <h4>예상 화면</h4>
         <div className="legend">우측 라이브 미리보기에서 발화 예시를 고르면 이 스킬이 만드는 화면이 보여요. <Link to={`/plan/evals?scenario=${skill.scenarioId}`}>평가 시나리오에서 실행 · 판정 →</Link></div>

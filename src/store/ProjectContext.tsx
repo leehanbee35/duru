@@ -124,8 +124,8 @@ interface ProjectState {
 
 export type ViewerRole = '기획 PL' | '디자인 PL' | '기획자' | '디자이너' | '검증자' | '고객';
 export const VIEWER_ROLES: ViewerRole[] = ['기획 PL', '디자인 PL', '기획자', '디자이너', '검증자', '고객'];
-/** 베이스를 고칠 수 있는 권한: 기획 PL · 디자인 PL */
-export const BASE_EDITORS: ViewerRole[] = ['기획 PL', '디자인 PL'];
+/** 베이스를 고칠 수 있는 권한: 기획 PL만. 베이스는 기획 탭이라 디자인 PL은 읽기 전용. */
+export const BASE_EDITORS: ViewerRole[] = ['기획 PL'];
 /** 탭별 수정 권한. 기획 탭은 기획 쪽, 디자인 탭은 디자인 쪽, 빌드는 두 PL. 검증자는 평가 시나리오만, 고객은 전부 읽기 전용. */
 export type EditTab = '기획' | '디자인' | '빌드';
 export const TAB_EDITORS: Record<EditTab, ViewerRole[]> = { 기획: ['기획 PL', '기획자'], 디자인: ['디자인 PL', '디자이너'], 빌드: ['기획 PL', '디자인 PL'] };

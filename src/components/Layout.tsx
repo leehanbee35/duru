@@ -1,6 +1,6 @@
 import { Children, isValidElement, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { canEditPath, TAB_EDITORS, tabOfPath, useProject, VIEWER_ROLES, viewerLabel, type ViewerRole } from '../store/ProjectContext';
+import { canEditPath, useProject, VIEWER_ROLES, viewerLabel, type ViewerRole } from '../store/ProjectContext';
 import { PageDetail, ReadOnlyContext } from './ui';
 import { SaveFab } from './SaveFab';
 import { LivePreview } from './LivePreview';
@@ -79,19 +79,12 @@ export function Workspace({ side, aside, children }: { side?: ReactNode; aside?:
   const { pathname } = useLocation();
   const { viewerRole } = useProject();
   const ro = !canEditPath(viewerRole, pathname);
-  const tab = tabOfPath(pathname);
   return (
     <ReadOnlyContext.Provider value={ro}>
       <div className={cls}>
         {side && <aside className="side">{side}</aside>}
         <main className={`main${ro ? ' readonly' : ''}`}>
           <div className="main-scroll">
-            {ro && tab && (
-              <div className="ro-bar" role="status">
-                <span className="pill muted">읽기 전용</span>
-                <span>{viewerLabel(viewerRole)}은(는) {tab} 탭을 보기만 해요 · 수정: {viewerRole === '검증자' ? '평가 시나리오만' : TAB_EDITORS[tab].join(' · ')}</span>
-              </div>
-            )}
             {body}
           </div>
           {detail}

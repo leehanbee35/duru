@@ -31,7 +31,8 @@ export interface InboxOptions {
   emptyState?: boolean;
 }
 
-export type A2uiMessage = Record<string, unknown> & { version: '1.0' };
+export type { A2uiMessage } from '../runtime/Renderer';
+import type { A2uiMessage } from '../runtime/Renderer';
 
 const DAY = 24 * 60 * 60 * 1000;
 

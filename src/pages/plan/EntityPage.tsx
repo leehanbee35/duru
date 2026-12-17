@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { TaskPlanSide, Workspace } from '../../components/Layout';
-import { AiPanel, Button, ConfirmControl, Field, FieldSelect, LinkList, ListEditor, PageDetail, PageHead, Pill, SectionHead, SourceModal, Tabs } from '../../components/ui';
+import { AiPanel, Button, ConfirmControl, Field, FieldSelect, LinkList, ListEditor, PageDetail, PageHead, Pill, SectionHead, Tabs } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import type { Entity } from '../../data/project';
-import { entityJson, entityMarkdown } from '../../a2ui/source';
 
 export default function EntityPage() {
   const { id } = useParams();
-  const { entities, policies, skills, addEntityState, resolveSuggestion, resolved, customerAssets, updateEntity, confirmItem } = useProject();
+  const { entities, policies, skills, addEntityState, resolveSuggestion, resolved, updateEntity, confirmItem } = useProject();
   const [tab, setTab] = useState('항목 · 상태');
-  const [showSource, setShowSource] = useState(false);
 
   if (!id) return <Navigate to={`/plan/entities/${entities[0].id}`} replace />;
   const entity = entities.find((e) => e.id === id);
@@ -18,7 +16,6 @@ export default function EntityPage() {
 
   const pendingStates = entity.states.filter((s) => !s.from);
   const targets = entity.states.filter((s) => s.from);
-  const pendingAssets = customerAssets.filter((a) => a.status === '대기').length;
   const suggestion = entity.aiSuggestion;
   const suggestionResolved = suggestion ? resolved[suggestion.id] : undefined;
   const patch = (fn: (e: Entity) => Entity) => updateEntity(entity.id, fn);
@@ -36,12 +33,6 @@ export default function EntityPage() {
             {entity.common && <Pill muted>공통 · 전 영역</Pill>}
             <Pill muted={entity.status === '베이스 제외'}>{entity.status}</Pill>
             <ConfirmControl review={entity.review} onConfirm={() => confirmItem('entity', entity.id)} />
-          </>
-        }
-        actions={
-          <>
-            <span className="nav-dashed inline"><span>고객 자료 · 추출 검토 대기</span><strong>{pendingAssets + 1}</strong></span>
-            <Button view onClick={() => setShowSource(true)}>AI용 원본 보기</Button>
           </>
         }
       />
@@ -120,16 +111,6 @@ export default function EntityPage() {
         </table></div>
       )}
 
-      <SourceModal
-        title={`AI용 원본 · ${entity.name}`}
-        open={showSource}
-        onClose={() => setShowSource(false)}
-        sources={[
-          { label: 'Markdown', text: entityMarkdown(entity) },
-          { label: 'JSON', text: entityJson(entity) },
-          { label: '참조 스킬', text: entity.skills.map((s) => skills.find((k) => k.id === s)?.when ?? s).join('\n\n') || '없음' },
-        ]}
-      />
       <PageDetail>
         {suggestion && (
           <AiPanel

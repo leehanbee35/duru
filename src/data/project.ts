@@ -230,6 +230,7 @@ export const designComponents: DesignComponent[] = [
   { id: 'CMP-103', name: '빈 상태', key: 'EmptyState', category: '업무 공통 패턴', entity: '공통', variants: ['기본'], states: ['기본'], props: ['title', 'description'], tokens: ['color.border.strong', 'color.text.muted', 'radius.m', 'space.8'], uses: ['Text'], a11y: ['0건일 때 다음 행동이 안내되는지'], figma: '초안' },
   { id: 'CMP-104', name: '확인 패널', key: 'ConfirmPanel', category: '업무 공통 패턴', entity: '공통', variants: ['기본'], states: ['기본', '처리 중'], props: ['title', 'description', 'confirmLabel', 'onConfirm', 'onCancel'], tokens: ['color.border.strong', 'color.surface.muted', 'radius.m'], uses: ['Button', 'Text'], a11y: ['role=alertdialog · 포커스가 패널로 이동', 'Esc로 취소'], figma: '초안' },
   { id: 'CMP-105', name: '정책 안내', key: 'Notice', category: '업무 공통 패턴', entity: '공통', variants: ['warn', 'info', 'ok'], states: ['기본'], props: ['text', 'tone'], tokens: ['color.warn.bg', 'color.warn', 'radius.s'], uses: ['Text'], a11y: ['색만으로 구분하지 않고 문구로 톤을 알 수 있는지'], figma: '초안' },
+  { id: 'CMP-106', name: '입력 폼', key: 'FormPanel', category: '업무 공통 패턴', entity: '공통', variants: ['등록', '수정'], states: ['기본', '입력 오류', '저장 중'], props: ['title', 'fields', 'submitLabel', 'onSubmit', 'onCancel'], tokens: ['color.surface', 'color.border', 'color.border.input', 'color.warn', 'radius.m', 'radius.s'], uses: ['TextField', 'DateTimeInput', 'ChoicePicker', 'Button'], a11y: ['모든 입력에 label 연결 · 필수는 * 와 문구 둘 다', '오류는 항목 아래 문장으로 · 색만으로 알리지 않음'], figma: '초안' },
 
   { id: 'CMP-201', name: '결재 카드', key: 'ApprovalCard', category: '도메인 컴포넌트', entity: 'ENT-APPROVAL', variants: ['대기', '승인', '반려'], states: ['기본', '마감 임박', '재무 검토 필요', '호버'], props: ['title', 'amount', 'requester', 'dueDate', 'status', 'dueSoon', 'needsFinanceReview', 'canDecide', 'canWithdraw'], tokens: ['color.surface', 'color.border', 'color.warn.bg', 'radius.m', 'space.4'], uses: ['Card', 'Button', 'Notice'], a11y: ['카드 자체가 role=button · Enter로 상세', '카드 안 버튼은 카드 클릭과 분리(stopPropagation)'], figma: '동기화됨 · 12-10' },
   { id: 'CMP-202', name: '고객 요약 카드', key: 'CustomerSummaryCard', category: '도메인 컴포넌트', entity: 'ENT-CUSTOMER', variants: ['정상', '휴면'], states: ['기본', '민원 있음'], props: ['name', 'customerNo', 'contractCount', 'lastContact'], tokens: ['color.surface', 'color.border', 'radius.m'], uses: ['Card', 'Text'], a11y: ['고객번호 마스킹 규칙이 읽기에도 적용되는지'], figma: '피그마 초안 대기' },
@@ -237,6 +238,8 @@ export const designComponents: DesignComponent[] = [
 ];
 
 export const designPatterns = ['요약 숫자 영역 (MetricCard ×n)', '필터 한 줄 (FilterBar)', '목록 + 카드 반복', '빈 상태 (EmptyState)', '확인 패널 (ConfirmPanel)', '정책 안내 (Notice)', '권한 없음 · 오류 (공통)'];
+
+export interface IdentityProposal { value: string | string[]; at: string; reason: string }
 
 /** 베이스: 이 사이트의 아이덴티티. 프로젝트 생성 시 확정되고 이후 수정할 수 없다. 모든 기획 · 디자인 · 검증이 이 위에서 이뤄진다. */
 export interface Identity {
@@ -258,6 +261,8 @@ export interface Identity {
   contexts: ContextDoc[];
   /** 에이전트가 표를 썼고 아직 사람이 저장(확정)하지 않았다. 변경 저장하면 지워진다 */
   agentDraft?: { at: string; fields: (keyof Identity)[]; basis: string };
+  /** 확정된 항목에 대한 에이전트 제안. 덮어쓰지 않고 담당자가 적용 · 무시한다. 목록 항목은 추가분만 담는다. */
+  agentProposals?: Partial<Record<string, IdentityProposal>>;
   /** 항목별 확정 기록. 없으면 '담당자 작성'(미확정) */
   fieldReview?: Partial<Record<string, Review>>;
 }
@@ -278,6 +283,8 @@ export interface ContextDoc {
   addedAt: string;
   /** 예시 데이터: 본체 파일이 없다 */
   sample?: boolean;
+  /** 에이전트가 이 파일을 읽고 베이스를 쓴 시각. 없으면 아직 분석 전 → "AI 분석 후 베이스 반영" 버튼이 뜬다 */
+  analyzedAt?: string;
 }
 
 export const identity: Identity = {
@@ -297,9 +304,9 @@ export const identity: Identity = {
   fieldReview: Object.fromEntries(['industry', 'serviceType', 'user', 'roles', 'domains', 'channel', 'locale', 'tone', 'donts', 'generation'].map((k) => [k, { origin: 'human', confirmedBy: '기획 PL 이민호', confirmedAt: '2026-12-11' }])),
   fixedBy: '기획 PL 이민호',
   contexts: [
-    { id: 'CTX-001', kind: '요구사항 정의서', title: '영업지원시스템_요구사항정의서_v2.xlsx', size: 184_320, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', addedBy: '기획 PL 이민호', addedAt: '2026-12-11', sample: true,
+    { id: 'CTX-001', kind: '요구사항 정의서', title: '영업지원시스템_요구사항정의서_v2.xlsx', size: 184_320, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', addedBy: '기획 PL 이민호', addedAt: '2026-12-11', sample: true, analyzedAt: '2026-12-11',
       content: 'REQ-001 결재 요청자는 결재 현황을 한 화면에서 본다.\nREQ-002 승인권자는 결재를 승인 · 반려하며 반려 사유는 필수다.\nREQ-003 고객 요약은 최근 3건 상담과 보유 계약을 함께 보여준다.\nREQ-004 계약 상태 변경은 이력을 남기고 되돌릴 수 없다.' },
-    { id: 'CTX-002', kind: '용어집', title: '영업계약_용어집.docx', size: 61_440, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', addedBy: '기획 PL 이민호', addedAt: '2026-12-11', sample: true,
+    { id: 'CTX-002', kind: '용어집', title: '영업계약_용어집.docx', size: 61_440, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', addedBy: '기획 PL 이민호', addedAt: '2026-12-11', sample: true, analyzedAt: '2026-12-11',
       content: '결재: 요청 → 승인 · 반려로 끝나는 내부 승인 절차\n보전: 유지 중인 계약의 변경 · 부활 · 해지 업무\n청약: 계약 체결 전 고객의 가입 신청' },
   ],
 };

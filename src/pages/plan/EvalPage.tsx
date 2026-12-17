@@ -62,11 +62,11 @@ export default function EvalPage() {
         <div className="kv-row"><span>실패</span><span className="v strong">{failed}</span></div>
         <div className="kv-row"><span>실행 전</span><span className="v">{visible.length - passed - failed}</span></div>
         <h4>평가 방식</h4>
-        <div className="legend">"실행"을 누르면 발화를 기준 렌더러에 넣어 화면을 만들고, 기대 화면과 비교해 사람이 판정해요. "전체 자동 실행"은 규칙 검사로 한 번에 판정합니다.</div>
+        <div className="legend">"실행"을 누르면 발화를 기준 렌더러에 넣어 화면을 만들고, 기대 화면과 비교해 사람이 판정합니다. "전체 자동 실행"은 규칙 검사로 한 번에 판정합니다.</div>
         {failed > 0 && (
           <>
             <h4>실패 원인</h4>
-            <div className="quote-box">스킬 approval-status-summary에 0건 처리 단계가 없어요. <Link to="/plan/skills/approval-status-summary">스킬에서 AI 점검 제안을 적용 →</Link></div>
+            <div className="quote-box">스킬 approval-status-summary에 0건 처리 단계가 없습니다. <Link to="/plan/skills/approval-status-summary">스킬에서 AI 점검 제안을 적용 →</Link></div>
           </>
         )}
       </PageDetail>

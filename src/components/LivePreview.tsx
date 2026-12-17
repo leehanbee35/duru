@@ -19,7 +19,7 @@ const CLASS_TO_KEY: [string, string][] = [['a2-record', 'RecordCard'], ['a2-appr
 
 export function LivePreview() {
   const {
-    version, dirty, history, previewCaseId, setPreviewCase, components, permissions,
+    version, dirty, history, previewCaseId, setPreviewCase, previewScreenId, components, permissions,
     entities, policies, skills, screens, scenarios, evals, agentBusy, composeScreens, confirmItem,
   } = useProject();
   const [inspect, setInspect] = useState<{ key: string; x: number; y: number } | null>(null);
@@ -27,7 +27,7 @@ export function LivePreview() {
   const markedRef = useRef<Element | null>(null);
 
   const current = useMemo(() => resolvePreviewCase(previewCaseId, scenarios, evals), [previewCaseId, scenarios, evals]);
-  const screen = useMemo(() => (current ? screenForCase(current, scenarios, screens) : null), [current, scenarios, screens]);
+  const screen = useMemo(() => (previewScreenId ? screens.find((s) => s.id === previewScreenId) ?? null : current ? screenForCase(current, scenarios, screens) : null), [previewScreenId, current, scenarios, screens]);
   const a2ui = screen?.a2ui;
   const messages = useMemo(() => (a2ui?.messages ?? []) as A2uiMessage[], [a2ui]);
   const renderKey = `${screen?.id ?? ''}-${a2ui?.at ?? ''}-${version}`;
@@ -39,8 +39,8 @@ export function LivePreview() {
   const skill = skills.find((s) => s.scenarioId === scenario?.id);
   const basisPreview = [
     scenario ? `시나리오 ${scenario.title} · 발화 ${scenario.utterances.length}개` : null,
-    entity ? `엔티티 ${entity.name} · 항목 ${entity.fields.length}개 · 상태 ${entity.states.length}개` : '엔티티 없음 · 공통 패턴으로 그려요',
-    skill ? `스킬 ${skill.id} · 절차 ${skill.steps.length}단계` : '스킬 없음 · 조회만 되는 화면이 돼요',
+    entity ? `엔티티 ${entity.name} · 항목 ${entity.fields.length}개 · 상태 ${entity.states.length}개` : '엔티티 없음 · 공통 패턴으로 그립니다',
+    skill ? `스킬 ${skill.id} · 절차 ${skill.steps.length}단계` : '스킬 없음 · 조회만 되는 화면이 됩니다',
   ].filter(Boolean) as string[];
 
   /* ── 인스펙터: 화면 속 컴포넌트 클릭 ── */
@@ -68,7 +68,7 @@ export function LivePreview() {
       <div className="live-preview" ref={hostRef}>
         <div className="live-head"><h4>라이브 미리보기</h4><span className="legend">{version} 기준</span></div>
         <div className="live-empty">
-          <strong>아직 고른 화면이 없어요</strong>
+          <strong>아직 고른 화면이 없습니다</strong>
           <span>왼쪽에서 선택하면 화면이 출력됩니다.</span>
           <span className="legend">예: <Link to="/plan/scenarios">시나리오 맵</Link>에서 "결재 현황 확인" 카드 클릭</span>
         </div>
@@ -83,7 +83,7 @@ export function LivePreview() {
         <h4>라이브 미리보기</h4>
         <span className="legend">{version} 기준</span>
       </div>
-      {dirty && <div className="live-dirty"><span>저장 안 된 변경이 있어요. 우측 아래 "반영하기"로 저장해요.</span></div>}
+      {dirty && <div className="live-dirty"><span>저장 안 된 변경이 있습니다. 우측 아래 "반영하기"로 저장합니다.</span></div>}
 
       <select className="textbox" value={current.id} onChange={(e) => setPreviewCase(e.target.value)} aria-label="발화 예시">
         {previewOptions(current, scenarios, evals).map((c) => <option key={c.id} value={c.id}>{c.utterance} ({c.label})</option>)}
@@ -91,16 +91,16 @@ export function LivePreview() {
 
       {!screen && (
         <div className="live-empty">
-          <strong>이 시나리오에 연결된 화면이 없어요</strong>
-          <span>영역 "{scenario?.domain ?? current.label}"에 화면 정의가 없어요.</span>
+          <strong>이 시나리오에 연결된 화면이 없습니다</strong>
+          <span>영역 "{scenario?.domain ?? current.label}"에 화면 정의가 없습니다.</span>
           <Link to="/page/screens">화면 정의 열기 →</Link>
         </div>
       )}
 
       {screen && !a2ui && (
         <div className="live-empty">
-          <strong>{screen.title} · 아직 화면이 없어요</strong>
-          <span>에이전트가 아래를 읽고 화면(A2UI JSON)을 써요. 보고 고치고 확정하면 실제 화면이 돼요.</span>
+          <strong>{screen.title} · {agentBusy ? '에이전트가 조립하는 중…' : '아직 화면이 없습니다'}</strong>
+          <span>에이전트가 아래를 읽고 화면(A2UI JSON)을 자동으로 씁니다. 보고 고치고 확정하면 실제 화면이 됩니다.</span>
           <ul className="live-basis">{basisPreview.map((b) => <li key={b}>{b}</li>)}</ul>
           <Button variant="primary" disabled={agentBusy} onClick={() => composeScreens([screen.id])}>{agentBusy ? '화면 만드는 중…' : 'AI로 화면 만들기'}</Button>
           <Link to={`/page/screens/${screen.id}`} className="legend">화면 정의 열기 →</Link>
@@ -119,10 +119,10 @@ export function LivePreview() {
 
           <div className="mini-screen tall inspect" onClickCapture={onScreenClick}>
             <div className="mini-screen-inner">
-              {agentBusy ? <div className="legend" style={{ padding: 24 }}>에이전트가 자산을 읽고 화면을 쓰고 있어요…</div> : <A2uiPreview key={renderKey} messages={messages} compact />}
+              {agentBusy ? <div className="legend" style={{ padding: 24 }}>에이전트가 자산을 읽고 화면을 쓰고 있습니다…</div> : <A2uiPreview key={renderKey} messages={messages} compact />}
             </div>
           </div>
-          <div className="inspect-hint">화면 속 컴포넌트를 누르면 근거와 변경 이력이 떠요.</div>
+          <div className="inspect-hint">화면 속 컴포넌트를 누르면 근거와 변경 이력이 뜹니다.</div>
 
           <details className="live-basis-wrap">
             <summary className="legend">무엇을 읽고 썼나 · {a2ui.basis.length}</summary>
@@ -187,7 +187,7 @@ function InspectPopup({ cmpKey, x, y, role, onClose, data }: {
       <ul>
         {skillHits.map((h, i) => <li key={`s${i}`} className="hit">스킬 <Link to={`/plan/skills/${h.skill.id}`} className="mono">{h.skill.id}</Link> 단계 "{h.step.text}"</li>)}
         {screenHits.map((h, i) => <li key={`c${i}`} className="hit">화면 <Link to={`/page/screens/${h.screen.id}`}>{h.screen.title}</Link> 영역 "{h.section.name}" ({h.section.component})</li>)}
-        {skillHits.length === 0 && screenHits.length === 0 && <li className="miss">이 컴포넌트를 지목한 스킬 단계 · 화면 영역이 없어요. 공통 패턴 규칙으로 들어갔어요.</li>}
+        {skillHits.length === 0 && screenHits.length === 0 && <li className="miss">이 컴포넌트를 지목한 스킬 단계 · 화면 영역이 없습니다. 공통 패턴 규칙으로 들어갔습니다.</li>}
       </ul>
 
       <h5>값과 상태를 정한 것</h5>
@@ -201,7 +201,7 @@ function InspectPopup({ cmpKey, x, y, role, onClose, data }: {
       <h5>변경 이력</h5>
       <ul>
         {relevantHistory.map((h) => <li key={h.version + h.at} className={h.changed.some((c) => related.has(c)) ? 'hit' : 'miss'}><span className="mono">{h.version}</span> · {h.at} · {h.changed.join(' · ')}</li>)}
-        {relevantHistory.length === 0 && <li className="miss">관련 저장 이력이 아직 없어요.</li>}
+        {relevantHistory.length === 0 && <li className="miss">관련 저장 이력이 아직 없습니다.</li>}
       </ul>
     </div>
   );

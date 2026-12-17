@@ -78,7 +78,7 @@ export function EvalRunner({ caseId, onClose }: { caseId: string; onClose?: () =
 
   return (
     <div className="eval-runner">
-      {dirty && <div className="live-dirty" style={{ marginBottom: 12 }}><span>저장 안 된 변경이 있어요. 평가는 마지막 저장본으로 실행돼요.</span></div>}
+      {dirty && <div className="live-dirty" style={{ marginBottom: 12 }}><span>저장 안 된 변경이 있습니다. 평가는 마지막 저장본으로 실행됩니다.</span></div>}
       <div className="preview-toolbar">
         <strong>{current.id}</strong>
         <span className="utt">{current.utterance}</span>
@@ -112,7 +112,7 @@ export function EvalRunner({ caseId, onClose }: { caseId: string; onClose?: () =
         <div>
           <h4>에이전트 ↔ 렌더러 메시지</h4>
           <div className="event-log">
-            {log.length === 0 && <div className="legend">카드의 버튼을 눌러 보세요. 액션이 에이전트로 올라가고 확인 패널이 끼어드는 왕복이 여기 쌓여요.</div>}
+            {log.length === 0 && <div className="legend">카드의 버튼을 눌러 보십시오. 액션이 에이전트로 올라가고 확인 패널이 끼어드는 왕복이 여기 쌓입니다.</div>}
             {log.slice().reverse().map((e, i) => (
               <div key={i} className={`ev ${e.dir}`}>
                 <span className="n">{e.dir === 'in' ? '← 에이전트' : '→ 렌더러'} · {e.name}</span>

@@ -263,6 +263,9 @@ export function screenForCase<S extends { id: string; menu: string; title: strin
   if (!sc) return null;
   const all = screens.filter((s) => s.menu === sc.domain);
   const own = all.filter((s) => s.status !== 'none');
-  const pick = (list: S[]) => list.find((s) => s.a2ui) ?? list.find((s) => /목록|함$/.test(s.title)) ?? list[0] ?? null;
+  // 시나리오가 무엇을 하는지(등록 · 수정 / 상세 · 이력 · 처리 / 현황 · 조회)에 맞는 화면부터
+  const t = sc.title;
+  const want = /등록|수정|신청|상신|작성|올려/.test(t) ? /등록|수정|상신|신청|작성/ : /현황|조회|목록|찾|검색|정리/.test(t) ? /목록|현황|함$/ : /이력|상세|요약|처리|승인|반려|지정|안내/.test(t) ? /상세|이력/ : /목록|현황|함$/;
+  const pick = (list: S[]) => list.find((s) => want.test(s.title) && s.a2ui) ?? list.find((s) => want.test(s.title)) ?? list.find((s) => s.a2ui) ?? list.find((s) => /목록|함$/.test(s.title)) ?? list[0] ?? null;
   return pick(own) ?? pick(all);
 }

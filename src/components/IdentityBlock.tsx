@@ -17,6 +17,7 @@ export function IdentityStatement() {
     <div className="identity-statement">
       <div className="headline">{text.headline}</div>
       <div className="desc">{text.paragraphs.map((p, i) => <p key={i}>{p}</p>)}</div>
+      <div className="legend statement-note">AI로 자동생성 되었습니다</div>
     </div>
   );
 }
@@ -34,6 +35,16 @@ export function IdentityBlock() {
   const set = <K extends keyof Identity>(key: K, v: Identity[K]) => updateIdentity((id) => {
     const fields = id.agentDraft?.fields.filter((k) => k !== key) ?? [];
     return { ...id, [key]: v, agentDraft: id.agentDraft ? (fields.length ? { ...id.agentDraft, fields } : undefined) : undefined };
+  });
+  /* 확정된 항목에 대한 에이전트 제안: 적용하면 값이 바뀌고(담당자 작성 → 다시 확정 필요), 무시하면 사라진다. */
+  const resolveProposal = (key: keyof Identity, apply: boolean) => updateIdentity((id) => {
+    const p = id.agentProposals?.[key];
+    const rest = { ...id.agentProposals }; delete rest[key];
+    const agentProposals = Object.keys(rest).length ? rest : undefined;
+    if (!p || !apply) return { ...id, agentProposals };
+    const cur = id[key] as string | string[];
+    const value = Array.isArray(p.value) ? Array.from(new Set([...(Array.isArray(cur) ? cur : []), ...p.value])) : p.value;
+    return { ...id, [key]: value, agentProposals };
   });
   const setNote = (key: string, v: string) => updateIdentity((id) => {
     const fields = id.agentDraft?.fields.filter((k) => k !== key) ?? [];
@@ -55,7 +66,7 @@ export function IdentityBlock() {
 
   return (
     <div className={`identity${canEditBase ? ' editable' : ''}`}>
-      <SectionHead title={<>베이스 <span className="count">{IDENTITY_FIELDS.length}</span></>} />
+      <SectionHead title={<>베이스 <span className="count">{IDENTITY_FIELDS.length}</span><span className="section-note">이 항목은 상단의 [AI 컨텍스트]를 토대로 생성되며, 수정 가능합니다</span></>} />
       <table className="table identity-table">
         <thead><tr><th className="fit">항목</th><th>값</th><th>결정 사항</th><th className="fit">영향도</th><th className="fit">상태</th></tr></thead>
         <tbody>
@@ -72,12 +83,19 @@ export function IdentityBlock() {
                       : f.list
                         ? <TagsField items={v as string[]} onChange={(items) => set(f.key, items as never)} />
                         : <Field value={v as string} onChange={(nv) => set(f.key, nv as never)} />}
+                    {identity.agentProposals?.[f.key] && (() => { const p = identity.agentProposals![f.key]!; const list = Array.isArray(p.value); return (
+                      <div className="proposal-row" title={`${p.at} · ${p.reason}`}>
+                        <span className="dot agent" />
+                        <span>에이전트 제안 · {list ? `+ ${(p.value as string[]).join(', ')}` : `"${p.value}"`}</span>
+                        {canEditBase && <><button type="button" className="link-btn" onClick={() => resolveProposal(f.key, true)}>{list ? '추가' : '적용'}</button><button type="button" className="link-btn" onClick={() => resolveProposal(f.key, false)}>무시</button></>}
+                      </div>
+                    ); })()}
                     {canEditBase && f.key === 'domains' && (
                       <div className="suggest-row">
                         {suggestions === null
                           ? <Button size="sm" onClick={askDomains} disabled={suggesting}>{suggesting ? '에이전트가 고르는 중…' : '에이전트 추천'}</Button>
                           : suggestions.length === 0
-                            ? <span className="legend">더 추천할 영역이 없어요. <button type="button" className="link-btn" onClick={() => setSuggestions(null)}>닫기</button></span>
+                            ? <span className="legend">더 추천할 영역이 없습니다. <button type="button" className="link-btn" onClick={() => setSuggestions(null)}>닫기</button></span>
                             : (
                               <>
                                 {suggestions.map((sg) => (

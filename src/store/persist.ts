@@ -3,7 +3,7 @@
  * 서버가 생기기 전까지의 임시 보관. 나중에 서버 API로 바꿀 때 이 파일의 load/save만 교체하면 된다.
  * - 함수 값(엔티티 aiSuggestion.apply)은 JSON에 남지 않으므로 복원 시 시드에서 다시 붙인다.
  */
-import { commonEntities, designTokens as seedTokens, entities as seedEntities, identity as seedIdentity, screens as seedScreens } from '../data/project';
+import { commonEntities, designComponents as seedComponents, designTokens as seedTokens, entities as seedEntities, identity as seedIdentity, screens as seedScreens } from '../data/project';
 import type { Entity, Screen } from '../data/project';
 
 export const STORAGE_KEY = 'duru:project:v1';
@@ -51,6 +51,9 @@ export function loadPersisted<S extends { entities: Entity[]; screens: Screen[];
       const tk = (snap as unknown as { tokens?: Record<string, { name: string }[]> }).tokens;
       if (tk) for (const g of Object.keys(seedTokens) as (keyof typeof seedTokens)[]) { const list = tk[g] ?? []; tk[g] = [...list, ...seedTokens[g].filter((s) => !list.some((x) => x.name === s.name))]; }
       if (!snap.identity.name) snap.identity = { ...snap.identity, name: seedIdentity.name };
+      // 카탈로그에 새 공통 컴포넌트(입력 폼 등)가 생겼으면 디자인 컴포넌트 목록에도 붙인다
+      const cmp = (snap as unknown as { components?: { key: string }[] }).components;
+      if (cmp) (snap as unknown as { components: unknown[] }).components = [...cmp, ...seedComponents.filter((s) => !cmp.some((x) => x.key === s.key))];
       // 항목별 확정이 생기기 전 저장본: 베이스 전체 확정자 · 날짜를 모든 항목에 옮긴다
       const idn = snap.identity as { fieldReview?: Record<string, unknown>; fixedBy?: string; fixedAt?: string; agentDraft?: { fields: string[] } };
       const drafted = new Set(idn.agentDraft?.fields ?? []);
@@ -60,6 +63,7 @@ export function loadPersisted<S extends { entities: Entity[]; screens: Screen[];
       // 첨부 파일 형태(size · mime)가 아닌 옛 저장본이면 예시 자료로 되돌린다.
       const ctx = snap.identity.contexts;
       if (!Array.isArray(ctx) || ctx.some((c) => typeof (c as { size?: unknown }).size !== 'number' || 'source' in (c as object))) snap.identity = { ...snap.identity, contexts: seedIdentity.contexts };
+      else snap.identity = { ...snap.identity, contexts: (ctx as { id: string; analyzedAt?: string; sample?: boolean }[]).map((c) => c.sample && !c.analyzedAt ? { ...c, analyzedAt: seedIdentity.contexts?.find((x) => x.id === c.id)?.analyzedAt ?? c.analyzedAt } : c) };
     }
     return data;
   } catch {

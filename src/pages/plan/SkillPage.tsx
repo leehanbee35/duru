@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { TaskPlanSide, Workspace } from '../../components/Layout';
-import { AiPanel, Button, ConfirmControl, Field, FieldArea, ItemStrip, LinkList, ListEditor, PageDetail, PageHead, StatusDot } from '../../components/ui';
+import { AiPanel, Button, ConfirmControl, Field, FieldArea, LinkList, ListEditor, PageDetail, PageHead } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import type { Skill } from '../../data/project';
+import { AssetList, DetailNav, reviewStatus } from '../../components/AssetList';
 import { PREVIEW_CASES } from '../../a2ui/messages';
 
 export default function SkillPage() {
@@ -17,7 +18,21 @@ export default function SkillPage() {
   const previewId = evals.find((e) => e.scenarioId === skill?.scenarioId && PREVIEW_CASES.some((c) => c.id === e.id))?.id ?? evals.find((e) => e.scenarioId === skill?.scenarioId)?.id ?? skill?.scenarioId ?? null;
   useEffect(() => { setPreviewCase(previewId); }, [previewId, setPreviewCase]);
 
-  if (!id) return <Navigate to={`/plan/skills/${skills[0].id}`} replace />;
+  const groupOf = (x: Skill) => scenarios.find((sc) => sc.id === x.scenarioId)?.domain ?? '기타';
+  if (!id) {
+    return (
+      <Workspace side={<TaskPlanSide />}>
+        <PageHead title="업무 스킬" meta={`${skills.length}개 · 시나리오 하나에 스킬 하나. 에이전트가 화면을 조립하는 절차`} />
+        <AssetList
+          storageKey="skills"
+          rows={skills.map((x) => ({ id: x.id, title: <strong>{scenarios.find((sc) => sc.id === x.scenarioId)?.title ?? x.id}</strong>, text: `${x.id} ${x.when} ${scenarios.find((sc) => sc.id === x.scenarioId)?.title ?? ''}`, group: groupOf(x), status: reviewStatus(x.review), review: x.review, to: `/plan/skills/${x.id}`, meta: x.when }))}
+          idLabel="스킬 ID"
+          nameLabel="시나리오"
+          metaLabel="언제 쓰나"
+        />
+      </Workspace>
+    );
+  }
   if (!skill) return <Navigate to="/plan/skills" replace />;
 
   const checkId = `${skill.id}-empty`;
@@ -32,7 +47,7 @@ export default function SkillPage() {
     <Workspace
       side={<TaskPlanSide />}
     >
-      <ItemStrip title="업무 스킬" items={skills.map((s) => ({ to: `/plan/skills/${s.id}`, label: <><StatusDot review={s.review} /> <span className="mono">{s.id}</span></>, sub: scenarios.find((sc) => sc.id === s.scenarioId)?.title }))} add="새 스킬" />
+      <DetailNav list={{ to: '/plan/skills', label: '업무 스킬' }} storageKey="skills" crumbs={[groupOf(skill), <span className="mono">{skill.id}</span>]} ids={skills.map((x) => x.id)} current={skill.id} toOf={(x) => `/plan/skills/${x}`} />
       <PageHead
         eyebrow={`시나리오 "${scenario?.title ?? skill.scenarioId}"`}
         title={<><span className="mono">{skill.id}</span> <ConfirmControl review={skill.review} onConfirm={() => confirmItem('skill', skill.id)} /></>}
@@ -41,7 +56,7 @@ export default function SkillPage() {
       <div className="panel">
         <h3>언제 쓰나</h3>
         <FieldArea value={skill.when} rows={2} onChange={(v) => patch((x) => ({ ...x, when: v }))} />
-        <p className="hint">에이전트가 이 문장만 보고 스킬을 고릅니다. 비슷한 스킬과의 경계를 함께 적어 주세요.</p>
+        <p className="hint">에이전트가 이 문장만 보고 스킬을 고릅니다. 비슷한 스킬과의 경계를 함께 적어 주십시오.</p>
       </div>
 
       <div className="panel">
@@ -85,7 +100,7 @@ export default function SkillPage() {
 
       <PageDetail>
         <h4>예상 화면</h4>
-        <div className="legend">우측 라이브 미리보기에서 발화 예시를 고르면 이 스킬이 만드는 화면이 보여요. <Link to={`/plan/evals?scenario=${skill.scenarioId}`}>평가 시나리오에서 실행 · 판정 →</Link></div>
+        <div className="legend">우측 라이브 미리보기에서 발화 예시를 고르면 이 스킬이 만드는 화면이 보입니다. <Link to={`/plan/evals?scenario=${skill.scenarioId}`}>평가 시나리오에서 실행 · 판정 →</Link></div>
 
         <h4>평가 시나리오</h4>
         <div>{skillEvals.length}개 연결 · 마지막 실행: {lastRun}</div>

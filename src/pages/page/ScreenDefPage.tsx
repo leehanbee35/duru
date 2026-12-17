@@ -11,7 +11,7 @@ export default function ScreenDefPage() {
   const { id } = useParams();
   const { 
     
-    screens, scenarios, resolved, resolveSuggestion, updateScreen, identity, setPreviewCase, confirmItem, agentBusy, composeScreens } = useProject();
+    screens, scenarios, resolved, resolveSuggestion, updateScreen, identity, setPreviewCase, setPreviewScreen, confirmItem, agentBusy, composeScreens } = useProject();
   const MENUS = identity.domains;
   const [showSource, setShowSource] = useState(false);
   const [showSpec, setShowSpec] = useState(false);
@@ -20,6 +20,8 @@ export default function ScreenDefPage() {
   // 결재함은 전용 케이스, 그 외 화면은 같은 영역의 첫 시나리오로 미리보기
   const previewId = id === 'SCR-APV-001' ? 'EV-01' : (scenarios.find((s) => s.domain === screen?.menu)?.id ?? null);
   useEffect(() => { setPreviewCase(previewId); }, [previewId, setPreviewCase]);
+  // 이 페이지에서는 보고 있는 화면 그대로를 미리보기에 그린다 (시나리오로 고른 화면이 아니라)
+  useEffect(() => { setPreviewScreen(id ?? null); return () => setPreviewScreen(null); }, [id, setPreviewScreen]);
 
   if (!id) return <Navigate to={`/page/screens/${screens[0].id}`} replace />;
   if (!screen) return <Navigate to="/page/screens" replace />;
@@ -100,13 +102,13 @@ export default function ScreenDefPage() {
         open={showSource}
         onClose={() => setShowSource(false)}
         sources={[
-          { label: 'A2UI 메시지 (v1.0)', text: a2ui ? pretty(a2ui.messages) : '// 아직 화면이 없어요.\n// "AI로 화면 만들기"를 누르면 에이전트가 영역 구성 · 엔티티 · 스킬 · 정책을 읽고 A2UI 메시지를 써요.' },
+          { label: 'A2UI 메시지 (v1.0)', text: a2ui ? pretty(a2ui.messages) : '// 아직 화면이 없습니다.\n// "AI로 화면 만들기"를 누르면 에이전트가 영역 구성 · 엔티티 · 스킬 · 정책을 읽고 A2UI 메시지를 씁니다.' },
           { label: '화면 정의 (Markdown)', text: screenSpecMarkdown(screen) },
         ]}
       />
       <PageDetail>
         <h4>와이어프레임</h4>
-        <div className="legend">{a2ui ? `우측 라이브 미리보기가 이 화면의 A2UI JSON을 그린 거예요 · ${a2ui.by} 작성 · ${a2ui.at}` : '아직 화면 JSON이 없어요. "AI로 화면 만들기"를 누르면 에이전트가 영역 구성 · 엔티티 · 스킬을 읽고 써요.'}</div>
+        <div className="legend">{a2ui ? `우측 라이브 미리보기가 이 화면의 A2UI JSON을 그린 것입니다 · ${a2ui.by} 작성 · ${a2ui.at}` : '아직 화면 JSON이 없습니다. "AI로 화면 만들기"를 누르면 에이전트가 영역 구성 · 엔티티 · 스킬을 읽고 씁니다.'}</div>
 
         <h4>생성 단계</h4>
         <KvRow k="1. 와이어프레임" v={screen.outputs.wireframe} strong={screen.outputs.wireframe === '생성됨'} />
@@ -116,7 +118,7 @@ export default function ScreenDefPage() {
         <div style={{ marginTop: 20 }}>
           <AiPanel
             eyebrow="AI 점검"
-            message="'권한 없음'과 '오류' 화면이 정의되지 않았어요. 공통 패턴으로 채울까요?"
+            message="'권한 없음'과 '오류' 화면이 정의되지 않았습니다. 공통 패턴으로 채우시겠습니까?"
             primary="공통 패턴 적용"
             secondary="직접 정의"
             resolved={resolved[sugId]}

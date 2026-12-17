@@ -1,5 +1,5 @@
 /*
- * 런타임 CSS — A2UI 카탈로그 컴포넌트(도메인 8개)와 기본 카탈로그 변수.
+ * 런타임 CSS — A2UI 카탈로그 컴포넌트(도메인 9개)와 기본 카탈로그 변수.
  * 솔루션의 미리보기와 납품 패키지(runtime/src/runtime/runtime.css)가 같은 파일을 쓴다.
  * 규칙: 값은 전부 var(--token) 이어야 한다. 변수는 tokens.css(디자인 탭 · 토큰에서 생성)가 정의한다.
  *       여기 쓰인 변수가 토큰에 없으면 빌드 탭 점검 "런타임 CSS 변수가 토큰에 있음"이 빨갛게 된다.
@@ -44,3 +44,17 @@
 .a2-fields dl > div { display: contents; }
 .a2-fields dt { color: var(--color-text-muted); font-size: var(--text-s); }
 .a2-fields dd { margin: 0; }
+.a2-form { padding: 16px 20px; border: 1px solid var(--color-border); border-radius: var(--radius-m); background: var(--color-surface); display: flex; flex-direction: column; gap: 14px; }
+.a2-form .t { font-weight: 700; }
+.a2-form .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.a2-form .f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.a2-form .f.wide { grid-column: 1 / -1; }
+.a2-form .l { font-size: var(--text-xs); color: var(--color-text-muted); }
+.a2-form .l em { font-style: normal; color: var(--color-warn); margin-left: 2px; }
+.a2-form input, .a2-form select, .a2-form textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--color-border-input); border-radius: var(--radius-s); background: var(--color-surface); font: inherit; font-size: var(--text-s); color: var(--color-text); }
+.a2-form .unit-wrap { display: flex; align-items: center; gap: 6px; }
+.a2-form .unit { font-size: var(--text-s); color: var(--color-text-muted); }
+.a2-form .hint { font-size: var(--text-xs); color: var(--color-text-muted); }
+.a2-form .actions { display: flex; gap: 8px; }
+.a2-form .actions button { padding: 8px 16px; border-radius: var(--radius-s); border: 1px solid var(--color-border-strong); background: var(--color-surface); font-size: var(--text-s); font-weight: 600; }
+.a2-form .actions button.primary { background: var(--color-primary); color: var(--color-on-primary); }

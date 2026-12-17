@@ -8,7 +8,7 @@ import { agentsMd, buildPackageFiles, downloadPackage, packageFileName, RUNTIME_
 import { entityMarkdown, policyMarkdown, pretty, screenSpecMarkdown, skillMarkdown } from '../a2ui/source';
 import { publishChecks, qualityChecks, tokensCss, tokensJson, type QualityGroup } from '../a2ui/publish';
 
-const TABS = ['점검', '카탈로그', '런타임', '토큰', '컴포넌트', '패키지'] as const;
+const TABS = ['점검', 'A2UI 카탈로그', '런타임', '토큰', '컴포넌트', '패키지'] as const;
 const CATALOG_KEYS = new Set([...BASIC_NAMES, ...DOMAIN_COMPONENTS.map((c) => c.name)]);
 const MANUAL_KEY = 'duru:build-manual-checks';
 type Tab = (typeof TABS)[number];
@@ -36,11 +36,11 @@ export default function PublishPage() {
     >
       <PageHead
         title="빌드 워크스페이스"
-        meta="점검 → 토큰 → 컴포넌트 → 패키지 · 화면은 에이전트가 조립해요"
+        meta="점검 → 토큰 → 컴포넌트 → 패키지 · 화면은 에이전트가 조립합니다"
         actions={<Button variant="primary" disabled={okCount < total} onClick={() => setTab('패키지')}>{okCount < total ? `점검 ${total - okCount}건 남음` : '배포 패키지 만들기'}</Button>}
       />
       {tab === '점검' && <ChecksTab checks={checks} quality={quality} onManual={(key, v) => setManual((m) => ({ ...m, [key]: v }))} />}
-      {tab === '카탈로그' && <CatalogTab />}
+      {tab === 'A2UI 카탈로그' && <CatalogTab />}
       {tab === '런타임' && <RuntimeTab />}
       {tab === '토큰' && <TokensTab />}
       {tab === '컴포넌트' && <ComponentsTab />}
@@ -53,7 +53,7 @@ function ChecksTab({ checks, quality, onManual }: { checks: ReturnType<typeof pu
   const groups: QualityGroup[] = [{ group: '자산 완결', items: checks.map((c) => ({ ...c, key: c.label })) }, ...quality];
   return (
     <>
-      <div className="legend" style={{ marginBottom: 16 }}>자산에서 계산할 수 있는 건 자동으로 보고, 사람이 봐야 하는 건 체크 칸이에요. 전부 초록이 되면 배포 패키지를 만들 수 있어요.</div>
+      <div className="legend" style={{ marginBottom: 16 }}>자산에서 계산할 수 있는 건 자동으로 보고, 사람이 봐야 하는 건 체크 칸입니다. 전부 초록이 되면 배포 패키지를 만들 수 있습니다.</div>
       {groups.map((g) => (
         <div key={g.group} className="check-group">
           <SectionHead title={<>{g.group} <span className="count">{g.items.filter((i) => i.ok).length}/{g.items.length}</span></>} />
@@ -100,7 +100,7 @@ function ComponentsTab() {
   const { components } = useProject();
   return (
     <>
-      <div className="legend" style={{ marginBottom: 16 }}>디자인 탭의 컴포넌트가 A2UI 카탈로그 구현(React)으로 나가요. 변형 · 상태 · 프로퍼티는 그대로 props 가 돼요.</div>
+      <div className="legend" style={{ marginBottom: 16 }}>디자인 탭의 컴포넌트가 A2UI 카탈로그 구현(React)으로 나갑니다. 변형 · 상태 · 프로퍼티는 그대로 props 가 됩니다.</div>
       <table className="table">
         <thead><tr><th className="fit">컴포넌트</th><th>props</th><th className="fit">A2UI</th><th className="fit">파일</th></tr></thead>
         <tbody>
@@ -130,7 +130,7 @@ function CatalogTab() {
   const usedBy = (name: string) => screens.filter((s) => s.a2ui && JSON.stringify(s.a2ui.messages).includes(`"component":"${name}"`));
   return (
     <>
-      <div className="legend" style={{ marginBottom: 16 }}>화면은 이 목록에 있는 컴포넌트로만 조립돼요. 여기 없는 건 에이전트가 못 그려요. 미리보기와 납품 런타임이 같은 catalog.tsx 를 써요.</div>
+      <div className="legend" style={{ marginBottom: 16 }}>화면은 이 목록에 있는 컴포넌트로만 조립됩니다. 여기 없는 건 에이전트가 못 그립니다. 미리보기와 납품 런타임이 같은 catalog.tsx 를 씁니다.</div>
       <div className="panel" style={{ marginBottom: 20 }}>
         <div className="kv-row"><span>카탈로그 ID</span><span className="v mono" style={{ fontSize: 12 }}>{CATALOG_ID}</span></div>
         <div className="kv-row"><span>프로토콜</span><span className="v">A2UI 1.0</span></div>
@@ -139,7 +139,7 @@ function CatalogTab() {
       </div>
       <SectionHead title={<>도메인 컴포넌트 <span className="count">{DOMAIN_COMPONENTS.length}</span></>} />
       <table className="table">
-        <thead><tr><th className="fit">코드명</th><th className="fit">디자인 컴포넌트</th><th>props</th><th className="fit">쓰는 화면</th></tr></thead>
+        <thead><tr><th className="fit">코드명</th><th className="fit">디자인 컴포넌트</th><th style={{ width: '32%' }}>props</th><th>쓰는 화면</th></tr></thead>
         <tbody>
           {DOMAIN_COMPONENTS.map((c) => {
             const d = components.find((x) => x.key === c.name);
@@ -149,7 +149,7 @@ function CatalogTab() {
                 <td className="fit"><strong>{c.name}</strong></td>
                 <td className="fit">{d ? <Link to={`/design?tab=컴포넌트&cmp=${d.id}`}>{d.name}</Link> : <Tag tone="warn">디자인에 없음</Tag>}</td>
                 <td className="mono" style={{ fontSize: 12 }}>{(DOMAIN_PROPS[c.name] ?? []).join(' · ') || '—'}</td>
-                <td className="fit">{used.length ? used.map((s) => <Link key={s.id} to={`/page/screens/${s.id}`} style={{ marginRight: 8 }}>{s.title}</Link>) : <span className="legend">—</span>}</td>
+                <td>{used.length ? <div className="chip-row">{used.map((s) => <Link key={s.id} to={`/page/screens/${s.id}`} className="pill">{s.title}</Link>)}</div> : <span className="legend">—</span>}</td>
               </tr>
             );
           })}
@@ -174,7 +174,7 @@ function RuntimeTab() {
   const file = RUNTIME_FILES.find((f) => f.path === open);
   return (
     <>
-      <div className="legend" style={{ marginBottom: 16 }}>패키지에 들어가는 실행기예요. 받은 쪽에서 <code>cd runtime && npm install && npm run dev</code> 하면 미리보기와 같은 화면이 떠요. "미리보기와 동일" 표시가 붙은 파일은 지금 이 솔루션의 미리보기가 쓰는 파일 그대로예요.</div>
+      <div className="legend" style={{ marginBottom: 16 }}>패키지에 들어가는 실행기입니다. 받은 쪽에서 <code>cd runtime && npm install && npm run dev</code> 하면 미리보기와 같은 화면이 뜹니다. "미리보기와 동일" 표시가 붙은 파일은 지금 이 솔루션의 미리보기가 쓰는 파일 그대로입니다.</div>
       <table className="table">
         <thead><tr><th>파일</th><th>역할</th><th className="fit">줄</th><th className="fit">sha-256</th><th className="fit"></th></tr></thead>
         <tbody>
@@ -192,7 +192,7 @@ function RuntimeTab() {
       <div className="panel-grid c2" style={{ marginTop: 20 }}>
         <div className="panel">
           <SectionHead title="AGENTS.md" action={<Button size="sm" view onClick={() => setOpen('agents')}>보기</Button>} />
-          <div className="legend">패키지를 받은 에이전트가 지킬 규칙. 런타임 파일 수정 금지 · 카탈로그 밖 컴포넌트 금지 · 토큰 변수만 사용 · 베이스의 "하지 않는 것". 베이스가 바뀌면 같이 바뀌어요.</div>
+          <div className="legend">패키지를 받은 에이전트가 지킬 규칙. 런타임 파일 수정 금지 · 카탈로그 밖 컴포넌트 금지 · 토큰 변수만 사용 · 베이스의 "하지 않는 것". 베이스가 바뀌면 같이 바뀝니다.</div>
         </div>
         <div className="panel">
           <SectionHead title="같은 화면이 되는 조건" />
@@ -235,10 +235,10 @@ function PackageTab({ allOk, remaining }: { allOk: boolean; remaining: number })
   const current = items.find((i) => i.key === open);
   return (
     <>
-      <p className="legend" style={{ marginBottom: 16 }}>솔루션은 자산을 만들고, 화면은 고객사 에이전트가 이 패키지에서 조립해요. 화면별 코드는 없어요. 런타임이 같이 들어가서 받자마자 미리보기와 같은 화면이 떠요.</p>
+      <p className="legend" style={{ marginBottom: 16 }}>솔루션은 자산을 만들고, 화면은 고객사 에이전트가 이 패키지에서 조립합니다. 화면별 코드는 없습니다. 런타임이 같이 들어가서 받자마자 미리보기와 같은 화면이 뜹니다.</p>
       <div className="panel" style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>
         <Button variant={allOk ? 'primary' : 'default'} disabled={busy} onClick={() => void download()} title={packageFileName(input, !allOk)}>{busy ? '만드는 중…' : allOk ? '패키지 내려받기 (.zip)' : '초안 패키지 내려받기 (.zip)'}</Button>
-        <span className="legend">{allOk ? `${packageFileName(input)} · 파일 ${fileCount}개` : <>점검 <Link to="/publish?tab=점검">{remaining}건</Link>이 아직 빨개요. 지금 받으면 파일명에 -draft 가 붙고 manifest 에 미완료로 기록돼요. · 파일 {fileCount}개</>}{last && ` · 마지막 ${last.at} · ${last.count}개 · ${last.kb} KB`}</span>
+        <span className="legend">{allOk ? `${packageFileName(input)} · 파일 ${fileCount}개` : <>점검 <Link to="/publish?tab=점검">{remaining}건</Link>이 아직 빨간 상태입니다. 지금 받으면 파일명에 -draft 가 붙고 manifest 에 미완료로 기록됩니다. · 파일 {fileCount}개</>}{last && ` · 마지막 ${last.at} · ${last.count}개 · ${last.kb} KB`}</span>
       </div>
       <table className="table">
         <thead><tr><th>자산</th><th className="fit">수량</th><th className="fit">형식</th><th className="fit">상태</th><th className="fit"></th></tr></thead>

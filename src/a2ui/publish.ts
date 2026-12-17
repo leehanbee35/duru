@@ -39,7 +39,7 @@ export function tokensCss(t: DesignTokens, scope: ':root' | '.a2ui-host' = ':roo
   if (has('type.h2')) lines.push('  --text-l: var(--type-h2-size);');
   if (has('type.h1')) lines.push('  --text-xl: var(--type-h1-size);');
   const head = scope === ':root'
-    ? ['/* tokens.css — 디자인 탭 · 토큰에서 자동 생성. 손으로 고치지 말고 토큰을 고치세요. */', ':root {']
+    ? ['/* tokens.css — 디자인 탭 · 토큰에서 자동 생성. 손으로 고치지 말고 토큰을 고치십시오. */', ':root {']
     : ['/* 솔루션 미리보기용. 납품 tokens.css와 같은 값을 .a2ui-host 범위에 준다. */', '.a2ui-host {'];
   const tail = scope === ':root' ? ['}', '', 'body { margin: 0; font-family: var(--font-sans); color: var(--color-text); background: var(--color-surface); }'] : ['}'];
   return [...head, ...lines, ...tail].join('\n');
@@ -80,15 +80,15 @@ export function publishChecks(x: { screens: Screen[]; scenarios: Scenario[]; ent
   const passed = x.evals.filter((e) => e.result === '통과').length;
   const failed = x.evals.filter((e) => e.result === '실패').length;
   return [
-    { label: '저장 안 한 변경 없음', ok: !x.dirty, detail: x.dirty ? '우측 아래 "반영하기"를 먼저 누르세요' : '현재 원본과 같음' },
+    { label: '저장 안 한 변경 없음', ok: !x.dirty, detail: x.dirty ? '우측 아래 "반영하기"를 먼저 누르십시오' : '현재 원본과 같음' },
     { label: '에이전트 초안 전부 확인', ok: drafts === 0, detail: drafts ? `노란 점 ${drafts}건 남음` : '남은 초안 없음', to: '/plan/scenarios' },
     { label: '모든 자산 확정(초록)', ok: unconfirmed === 0, detail: unconfirmed ? `확정 안 된 자산 ${unconfirmed}건` : '전부 확정', to: '/plan/base' },
     { label: '화면 영역 구성 채움', ok: emptyScreens.length === 0, detail: emptyScreens.length ? `${emptyScreens.map((s) => s.title).join(', ')} 비어 있음` : `${x.screens.length}개 화면 모두 구성됨`, to: '/page/screens' },
     { label: '화면 JSON(A2UI) 있음', ok: noJson.length === 0, detail: noJson.length ? `없음: ${noJson.map((s) => s.title).join(', ')} · 미리보기에서 "AI로 화면 만들기"` : `${live.length}개 화면 모두 있음`, to: noJson[0] ? `/page/screens/${noJson[0].id}` : '/page/screens' },
     { label: '평가 시나리오 통과', ok: failed === 0 && passed === x.evals.length && x.evals.length > 0, detail: `통과 ${passed} / ${x.evals.length}${failed ? ` · 실패 ${failed}` : ''}`, to: '/plan/evals' },
     { label: '디자인 토큰 정의', ok: x.tokens.color.length > 0 && x.tokens.type.length > 0, detail: `색 ${x.tokens.color.length} · 간격 ${x.tokens.space.length} · 모서리 ${x.tokens.radius.length} · 글자 ${x.tokens.type.length}`, to: '/design?tab=토큰' },
-    { label: '런타임 CSS 변수가 토큰에 있음', ok: missingVars.length === 0, detail: missingVars.length ? `토큰에 없는 변수: ${missingVars.join(', ')} · 납품 화면에서 값이 비어요` : '런타임 CSS가 쓰는 변수 전부 tokens.css에 있음 · 미리보기 = 납품 화면', to: '/publish?tab=런타임' },
-    { label: '컴포넌트 전부 카탈로그에 있음', ok: notInCatalog.length === 0, detail: notInCatalog.length ? `카탈로그 구현 없음: ${notInCatalog.map((c) => c.key).join(', ')} · 에이전트가 이 컴포넌트로 화면을 못 그려요` : '디자인 컴포넌트 전부 A2UI 카탈로그(기본 + 도메인)에 있음', to: '/publish?tab=카탈로그' },
+    { label: '런타임 CSS 변수가 토큰에 있음', ok: missingVars.length === 0, detail: missingVars.length ? `토큰에 없는 변수: ${missingVars.join(', ')} · 납품 화면에서 값이 비게 됩니다` : '런타임 CSS가 쓰는 변수 전부 tokens.css에 있음 · 미리보기 = 납품 화면', to: '/publish?tab=런타임' },
+    { label: '컴포넌트 전부 카탈로그에 있음', ok: notInCatalog.length === 0, detail: notInCatalog.length ? `카탈로그 구현 없음: ${notInCatalog.map((c) => c.key).join(', ')} · 에이전트가 이 컴포넌트로 화면을 못 그립니다` : '디자인 컴포넌트 전부 A2UI 카탈로그(기본 + 도메인)에 있음', to: '/publish?tab=카탈로그' },
   ];
 }
 

@@ -20,8 +20,8 @@ export default function PermissionPage() {
         meta={`역할 ${permissions.length}`}
         actions={<Button variant="primary" onClick={() => setPermissions((rows) => [...rows, { role: missing[0] ?? '', view: '', act: '', approve: '' }])}>+ 역할</Button>}
       />
-      {missing.length > 0 && <p className="legend" style={{ marginBottom: 12 }}>베이스의 내부 역할 중 아직 행이 없는 역할: {missing.join(' · ')}. "+ 역할"로 추가해요.</p>}
-      {orphans.length > 0 && <p className="legend" style={{ marginBottom: 12 }}>베이스에 없는 역할의 행: {orphans.join(' · ')}. 베이스에서 역할을 지웠다면 이 행도 정리해요.</p>}
+      {missing.length > 0 && <p className="legend" style={{ marginBottom: 12 }}>베이스의 내부 역할 중 아직 행이 없는 역할: {missing.join(' · ')}. "+ 역할"로 추가합니다.</p>}
+      {orphans.length > 0 && <p className="legend" style={{ marginBottom: 12 }}>베이스에 없는 역할의 행: {orphans.join(' · ')}. 베이스에서 역할을 지웠다면 이 행도 정리합니다.</p>}
       <div className="table-scroll"><table className="table">
         <thead><tr><th className="fit">역할</th><th>볼 수 있는 것</th><th>할 수 있는 것</th><th>승인할 수 있는 것</th><th className="fit"></th></tr></thead>
         <tbody>

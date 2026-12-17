@@ -29,9 +29,9 @@ export function UnsavedGuard() {
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="저장하지 않은 변경">
       <div className="modal confirm">
-        <div className="modal-head"><strong>저장하지 않은 변경이 있어요</strong></div>
+        <div className="modal-head"><strong>저장하지 않은 변경이 있습니다</strong></div>
         <div className="modal-body">
-          <p>이 탭에서 고친 내용이 아직 저장되지 않았어요. 어떻게 할까요?</p>
+          <p>이 탭에서 고친 내용이 아직 저장되지 않았습니다. 어떻게 하시겠습니까?</p>
           <div className="confirm-actions">
             <Button variant="primary" onClick={() => { save(); blocker.proceed(); }}>저장하고 이동</Button>
             <Button onClick={() => { discardChanges(); blocker.proceed(); }}>버리고 이동</Button>

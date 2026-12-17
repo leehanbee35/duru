@@ -4,13 +4,27 @@ import { TaskPlanSide, Workspace } from '../../components/Layout';
 import { AiPanel, Button, ConfirmControl, Field, FieldSelect, LinkList, ListEditor, PageDetail, PageHead, Pill, SectionHead, Tabs } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import type { Entity } from '../../data/project';
+import { AssetList, DetailNav, reviewStatus } from '../../components/AssetList';
 
 export default function EntityPage() {
   const { id } = useParams();
-  const { entities, policies, skills, addEntityState, resolveSuggestion, resolved, updateEntity, confirmItem } = useProject();
+  const { entities, policies, skills, scenarios, addEntityState, resolveSuggestion, resolved, updateEntity, confirmItem } = useProject();
   const [tab, setTab] = useState('항목 · 상태');
+  /* 엔티티의 영역: 이 엔티티를 쓰는 시나리오의 영역. 공통 엔티티는 "공통" */
+  const groupOf = (e: Entity) => (e.common ? '공통 (전 영역)' : scenarios.find((sc) => sc.entityId === e.id)?.domain ?? '기타');
 
-  if (!id) return <Navigate to={`/plan/entities/${entities[0].id}`} replace />;
+  if (!id) {
+    return (
+      <Workspace side={<TaskPlanSide />}>
+        <PageHead title="엔티티 (업무 대상)" meta={`${entities.length}개 · 항목 · 상태 · 표시 규칙이 디자인 컴포넌트와 화면 조립의 기준`} />
+        <AssetList
+          storageKey="entities"
+          rows={entities.map((e) => ({ id: e.id, title: <strong>{e.name}</strong>, text: `${e.name} ${e.status}`, group: groupOf(e), status: reviewStatus(e.review), review: e.review, to: `/plan/entities/${e.id}`, meta: `항목 ${e.fields.length} · 상태 ${e.states.length}${e.status !== '확정' ? ` · ${e.status}` : ''}` }))}
+          metaLabel="구성"
+        />
+      </Workspace>
+    );
+  }
   const entity = entities.find((e) => e.id === id);
   if (!entity) return <Navigate to="/plan/entities" replace />;
 
@@ -25,6 +39,7 @@ export default function EntityPage() {
     <Workspace
       side={<TaskPlanSide />}
     >
+      <DetailNav list={{ to: '/plan/entities', label: '엔티티' }} storageKey="entities" crumbs={[groupOf(entity), entity.name]} ids={entities.map((e) => e.id)} current={entity.id} toOf={(x) => `/plan/entities/${x}`} />
       <PageHead
         eyebrow={<span className="mono">{entity.id}</span>}
         title={
@@ -86,7 +101,7 @@ export default function EntityPage() {
               </div>
             </div>
           </div>
-          <p className="legend">상태와 상태별 행동이 디자인 컴포넌트의 Variant 기준이 돼요. 상태를 추가하면 디자인 워크스페이스에 불일치 경고가 뜹니다.</p>
+          <p className="legend">상태와 상태별 행동이 디자인 컴포넌트의 Variant 기준이 됩니다. 상태를 추가하면 디자인 워크스페이스에 불일치 경고가 뜹니다.</p>
         </>
       )}
 
@@ -96,7 +111,7 @@ export default function EntityPage() {
           <div className="panel">
             <ListEditor numbered items={entity.displayRules} onChange={(items) => patch((e) => ({ ...e, displayRules: items }))} add="규칙 추가" placeholder="예: 마감 2일 이내면 '마감 임박' 배지" />
           </div>
-          <p className="legend">표시 규칙은 스킬의 "화면 조립" 단계와 정책 카드의 "화면에 미치는 영향"에서 참조돼요. 미리보기에서 이 규칙이 적용된 화면을 확인할 수 있어요.</p>
+          <p className="legend">표시 규칙은 스킬의 "화면 조립" 단계와 정책 카드의 "화면에 미치는 영향"에서 참조됩니다. 미리보기에서 이 규칙이 적용된 화면을 확인할 수 있습니다.</p>
         </>
       )}
 

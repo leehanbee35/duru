@@ -55,6 +55,9 @@ interface ProjectState {
   /** 우측 미리보기가 보여줄 평가 케이스. 왼쪽에서 시나리오 · 스킬 · 화면을 고르면 정해진다. */
   previewCaseId: string | null;
   setPreviewCase: (id: string | null) => void;
+  /** 화면 정의 페이지처럼 특정 화면을 그대로 보여 줘야 할 때. 없으면 케이스의 시나리오에 맞는 화면을 고른다 */
+  previewScreenId: string | null;
+  setPreviewScreen: (id: string | null) => void;
   scenarios: Scenario[];
   entities: Entity[];
   policies: Policy[];
@@ -90,7 +93,7 @@ interface ProjectState {
   /** 에이전트가 초안을 쓰는 중(시뮬레이션) */
   agentBusy: boolean;
   /** 에이전트가 화면 JSON을 (다시) 쓴다. 결과는 에이전트 초안(노란 점)으로 들어오고 저장 안 된 변경이 된다. */
-  composeScreens: (ids: string[]) => void;
+  composeScreens: (ids: string[], opts?: { auto?: string }) => void;
   /** 베이스 항목 하나 확정: 그 항목에 확정자 · 날짜를 찍고 에이전트 초안 표시를 거둔 뒤 바로 저장한다 */
   confirmBase: (key: keyof Identity) => void;
   /** AI 컨텍스트를 읽고 베이스 표를 에이전트가 쓴다(PM) */
@@ -158,6 +161,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const init = persisted?.live;
   const [version, setVersion] = useState(persisted?.version ?? project.version);
   const [dirty, setDirty] = useState(persisted?.dirty ?? false);
+  const dirtyRef = useRef(dirty); dirtyRef.current = dirty;
   const [viewerRole, setViewerRoleState] = useState<ViewerRole>('기획자');
   const viewerRoleRef = useRef(viewerRole);
   viewerRoleRef.current = viewerRole;
@@ -240,43 +244,84 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, []);
   /** 에이전트 초안이 들어온 직후 한 번: 초안을 원본에 바로 넣고(저장 안 된 변경으로 남기지 않음) 이력을 남긴다 */
   const autoCommitRef = useRef<string | null>(null);
-  const draftDomains = useCallback((domains: string[], opts?: { auto?: string }) => {
+  const draftDomains = useCallback((domains: string[], opts?: { auto?: string; refresh?: boolean }) => {
     setAgentBusy(true);
     setTimeout(() => {
       if (opts?.auto) autoCommitRef.current = opts.auto;
       const drafts = domains.map((d) => draftDomain(d, identityRef.current, versionRef.current));
+      /* refresh: 확정 안 된 에이전트 초안은 새 초안으로 바꾼다(사람이 확정한 것은 그대로) */
+      const stale = (x: { review?: { origin?: string; confirmedAt?: string } }) => !!opts?.refresh && x.review?.origin === 'agent' && !x.review.confirmedAt;
+      const merge = <T extends { id: string; review?: { origin?: string; confirmedAt?: string } }>(list: T[], add: T[]) => {
+        let out = list;
+        for (const x of add) {
+          const cur = out.find((e) => e.id === x.id);
+          if (!cur) out = [...out, x];
+          else if (stale(cur)) out = out.map((e) => (e.id === x.id ? x : e));
+        }
+        return out;
+      };
       setEntities((list) => {
         let out = list;
-        for (const { entity } of drafts) out = out.some((e) => e.id === entity.id) ? out.map((e) => (e.id === entity.id ? entity : e)) : [...out, entity];
+        for (const { entity } of drafts) out = out.some((e) => e.id === entity.id) ? out.map((e) => (e.id === entity.id && (!opts?.refresh || stale(e)) ? entity : e)) : [...out, entity];
         return out;
       });
       setScenarios((list) => {
         // 빈 자리표시자(발화 0 · 에이전트)는 치우고 초안으로 바꾼다
-        let out = list.filter((s) => !(domains.includes(s.domain) && s.utterances.length === 0 && s.review?.origin === 'agent' && !s.review.confirmedAt));
-        for (const { scenarios: sc } of drafts) for (const x of sc) if (!out.some((s) => s.id === x.id)) out = [...out, x];
-        return out;
+        const out = list.filter((s) => !(domains.includes(s.domain) && s.utterances.length === 0 && s.review?.origin === 'agent' && !s.review.confirmedAt));
+        return merge(out, drafts.flatMap((d) => d.scenarios));
       });
       setScreens((list) => {
-        let out = list.filter((s) => !(domains.includes(s.menu) && s.sections.length === 0 && s.review?.origin === 'agent' && !s.review.confirmedAt));
-        for (const { screens: sc } of drafts) for (const x of sc) if (!out.some((s) => s.id === x.id)) out = [...out, x];
-        return out;
+        const out = list.filter((s) => !(domains.includes(s.menu) && s.sections.length === 0 && s.review?.origin === 'agent' && !s.review.confirmedAt));
+        return merge(out, drafts.flatMap((d) => d.screens));
       });
-      setPolicies((list) => { let out = list; for (const { policies: ps } of drafts) for (const x of ps) if (!out.some((p) => p.id === x.id)) out = [...out, x]; return out; });
-      setSkills((list) => { let out = list; for (const { skills: ks } of drafts) for (const x of ks) if (!out.some((k) => k.id === x.id)) out = [...out, x]; return out; });
+      setPolicies((list) => merge(list, drafts.flatMap((d) => d.policies)));
+      setSkills((list) => merge(list, drafts.flatMap((d) => d.skills)));
       setEvals((list) => { let out = list; for (const { evals: es } of drafts) for (const x of es) if (!out.some((e) => e.id === x.id)) out = [...out, x]; return out; });
       setPermissionsState((rows) => fillPermissions(rows, identityRef.current.domains));
       if (!opts?.auto) setDirty(true);
       setAgentBusy(false);
     }, 1200);
   }, []);
-  const composeScreens = useCallback((ids: string[]) => {
+  /**
+   * 영역 지식이 생기기 전에 만든 초안(번호 · 제목 · 상태 · 담당자 · 마감일 템플릿)은 사람이 확정하지 않았으면 한 번 다시 쓴다.
+   * 일정 · 수수료 · 정산이 전부 같은 화면이던 것을 그 업무에 맞는 항목으로 바꾸는 것.
+   */
+  const refreshedRef = useRef(false);
+  useEffect(() => {
+    if (refreshedRef.current || agentBusy) return;
+    refreshedRef.current = true;
+    const GENERIC = ['id', 'title', 'status', 'owner', 'dueDate', 'updatedAt'];
+    const stale = entities.filter((e) => e.review?.origin === 'agent' && !e.review.confirmedAt && e.fields.length === GENERIC.length && e.fields.every((f, i) => f.id === GENERIC[i]) && identityRef.current.domains.includes(e.name));
+    if (!stale.length) return;
+    /* 편집 중(저장 안 된 변경)이면 자동 커밋하지 않고 그 변경과 같이 저장되게 둔다 */
+    draftDomains(stale.map((e) => e.name), { refresh: true, auto: dirtyRef.current ? undefined : `에이전트가 영역 지식으로 초안 갱신: ${stale.map((e) => e.name).join(' · ')}` });
+  }, [entities, agentBusy, draftDomains]);
+  const composeScreens = useCallback((ids: string[], opts?: { auto?: string }) => {
     setAgentBusy(true);
     setTimeout(() => {
+      /* 자동 조립은 저장 안 된 변경이 없을 때만 원본에 바로 넣는다. 편집 중이면 그 변경과 같이 "반영하기"로 저장된다 */
+      if (opts?.auto && !dirtyRef.current) autoCommitRef.current = opts.auto;
       setScreens((list) => list.map((sc) => (ids.includes(sc.id) ? { ...sc, a2ui: composeScreen(sc, { entities, skills, scenarios, policies }), status: sc.status === 'none' ? 'wip' as const : sc.status, review: { origin: 'agent' as const } } : sc)));
       setDirty(true);
       setAgentBusy(false);
     }, 1200);
   }, [entities, skills, scenarios, policies]);
+  /**
+   * 화면 자동 조립: 정의는 있는데 A2UI JSON이 없는 화면은 사람이 버튼을 누르지 않아도 에이전트가 미리 써 둔다.
+   * 처음 열 때, 그리고 새 영역으로 화면이 생길 때 돈다. 결과는 에이전트 초안(노란 점)이라 확정은 사람이 한다.
+   * 영역 구성조차 없는 화면(status none)은 읽을 근거가 없으니 건너뛴다.
+   */
+  const autoComposed = useRef(new Set<string>());
+  useEffect(() => {
+    if (agentBusy) return;
+    /* 입력 화면(등록 · 수정 · 상신)인데 폼 없이 목록 모양으로 조립된 옛 초안도 다시 쓴다(확정 전 에이전트 초안만) */
+    const formShaped = (s: Screen) => /등록|수정|상신|신청|작성/.test(s.title) || s.sections.some((x) => /Form/.test(x.component));
+    const staleForm = (s: Screen) => !!s.a2ui && s.review?.origin === 'agent' && !s.review.confirmedAt && formShaped(s) && !JSON.stringify(s.a2ui.messages).includes('"FormPanel"');
+    const missing = screens.filter((s) => (!s.a2ui || staleForm(s)) && s.status !== 'none' && !autoComposed.current.has(s.id));
+    if (!missing.length) return;
+    missing.forEach((s) => autoComposed.current.add(s.id));
+    composeScreens(missing.map((s) => s.id), { auto: `에이전트가 화면 ${missing.length}개 자동 조립: ${missing.map((s) => s.title).join(' · ')}` });
+  }, [screens, agentBusy, composeScreens]);
   useEffect(() => {
     const note = autoCommitRef.current;
     if (!note) return;
@@ -286,6 +331,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setHistory((h) => [{ version: versionRef.current, at: new Date().toISOString().slice(0, 16).replace('T', ' '), changed: [note], by: '에이전트' }, ...h]);
   }, [live]);
   const [previewCaseId, setPreviewCase] = useState<string | null>(null);
+  const [previewScreenId, setPreviewScreen] = useState<string | null>(null);
 
   const changedAreas = useMemo(() => dirty ? (Object.keys(AREA_LABEL) as (keyof Snapshot)[]).filter((k) => JSON.stringify(live[k]) !== JSON.stringify(saved[k])).map((k) => AREA_LABEL[k]) : [], [dirty, live, saved]);
 
@@ -438,12 +484,12 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ProjectState>(
     () => ({
-      version, dirty, saved, history, previewCaseId, setPreviewCase, scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, customerAssets,
+      version, dirty, saved, history, previewCaseId, setPreviewCase, previewScreenId, setPreviewScreen, scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, customerAssets,
       projectName: identity.name ?? project.name, identity, canEditBase, updateIdentity, viewerRole, setViewerRole, resolved, resetProject, discardChanges, confirmItem, pendingDrafts, changedAreas, agentBusy, composeScreens, confirmBase, draftDomains, draftBase,
       save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty,
       updateEntity, updatePolicy, updateSkill, updateScenario, updateScreen, updateFlow, updateEval, setPermissions, updateToken, setTokens, updateComponent, setComponents, setPatterns,
     }),
-    [version, dirty, saved, history, previewCaseId, viewerRole, identity, canEditBase, updateIdentity, setViewerRole, resetProject, discardChanges, confirmItem, pendingDrafts, changedAreas, agentBusy, composeScreens, confirmBase, draftDomains, draftBase, scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, resolved, save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty, updateEntity, updatePolicy, updateSkill, updateScenario, updateScreen, updateFlow, updateEval, setPermissions, updateToken, setTokens, updateComponent, setComponents, setPatterns],
+    [version, dirty, saved, history, previewCaseId, previewScreenId, viewerRole, identity, canEditBase, updateIdentity, setViewerRole, resetProject, discardChanges, confirmItem, pendingDrafts, changedAreas, agentBusy, composeScreens, confirmBase, draftDomains, draftBase, scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, resolved, save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty, updateEntity, updatePolicy, updateSkill, updateScenario, updateScreen, updateFlow, updateEval, setPermissions, updateToken, setTokens, updateComponent, setComponents, setPatterns],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

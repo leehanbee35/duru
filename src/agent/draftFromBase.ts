@@ -6,8 +6,10 @@
  * 결과물은 전부 review.origin = 'agent'(노란 점)로 들어오고, 사람이 "확정"을 눌러야 초록이 된다.
  */
 import type { Entity, EvalCase, Identity, PermissionRow, Policy, Scenario, Screen, Skill } from '../data/project';
+import { IDENTITY_FIELDS } from '../data/project';
 import { codeOf } from '../data/cascade';
 import { composeScreen } from './composeScreen';
+import { genericKnowledge, knowledgeFor } from './domainKnowledge';
 
 export interface DomainDraft { entity: Entity; scenarios: Scenario[]; screens: Screen[]; policies: Policy[]; skills: Skill[]; evals: EvalCase[] }
 
@@ -22,29 +24,16 @@ export function draftDomain(domain: string, identity: Identity, version: string)
   const basis = `에이전트 초안 · 베이스 기준: 산업 ${identity.industry}, 사용자 ${identity.user}, 역할 ${roles.join(' · ')}, 톤 "${identity.tone}"${ctx.length ? ` · 컨텍스트: ${ctx.map((c) => c.title).join(', ')}` : ''}`;
   const agent = { origin: 'agent' as const };
 
+  /* 영역 지식: 일정이면 일시 · 장소 · 참석자, 수수료면 금액 · 요율처럼 그 업무에 맞는 항목 · 상태. 표에 없는 영역은 범용 */
+  const know = knowledgeFor(domain) ?? genericKnowledge(domain, identity.user);
+  const roleOf = (r: 'r0' | 'r1') => (r === 'r0' ? r0 : r1);
   const entity: Entity = {
     id: entityId,
     name: domain,
     status: '초안',
-    fields: [
-      { id: 'id', label: `${domain} 번호`, type: 'string', required: true, rule: '시스템 자동 채번' },
-      { id: 'title', label: '제목', type: 'string', required: true, rule: '60자 이내 · 내부 용어 금지' },
-      { id: 'status', label: '상태', type: 'enum', required: true, rule: '대기 · 진행 중 · 완료 · 보류' },
-      { id: 'owner', label: '담당자', type: 'user', required: true, rule: `${identity.user} 화면에는 이름만, 소속은 숨김` },
-      { id: 'dueDate', label: '마감일', type: 'date', required: false, rule: 'YYYY-MM-DD' },
-      { id: 'updatedAt', label: '최근 변경', type: 'datetime', required: true, rule: '시스템 기록 · 수정 불가' },
-    ],
-    states: [
-      { key: 'waiting', label: '대기', actions: [{ label: '처리 시작', role: r0 }], after: '진행 중으로 전이' },
-      { key: 'inProgress', label: '진행 중', actions: [{ label: '완료', role: r0 }, { label: '보류', role: r1 }], after: '완료 또는 보류', from: 'waiting' },
-      { key: 'done', label: '완료', actions: [], after: '이력에만 남고 수정 불가', from: 'inProgress' },
-      { key: 'hold', label: '보류', actions: [{ label: '재개', role: r0 }], after: '진행 중으로 복귀', from: 'inProgress' },
-    ],
-    displayRules: [
-      `마감 2일 이내 ${domain}은 "마감 임박" 배지로 강조`,
-      `${identity.user}에게는 내부 담당자 소속 · 코드값을 그대로 노출하지 않는다`,
-      `숫자는 단위와 함께, 날짜는 ${identity.locale} 형식`,
-    ],
+    fields: know.fields.map((f) => ({ ...f })),
+    states: know.states.map((st) => ({ key: st.key, label: st.label, actions: st.actions.map((a) => ({ label: a.label, role: roleOf(a.role) })), after: st.after, from: st.from })),
+    displayRules: [...know.displayRules, `날짜는 ${identity.locale} 형식`],
     history: [{ version, note: basis, date: today }],
     component: { name: 'Card' },
     skills: [],
@@ -81,6 +70,17 @@ export function draftDomain(domain: string, identity: Identity, version: string)
       ],
       events: [{ element: 'ConfirmPanel', event: '확인', result: '상태 전이 · Notice 표시' }],
       states: [{ label: '정상', status: '정의됨' }, { label: '처리 중', status: '공통 패턴' }],
+      outputs: { wireframe: '생성됨', design: '대기', publishing: '대기' }, roles: [r0], policies: [], review: agent,
+    },
+    {
+      id: `SCR-${code}-003`, title: `${domain} 등록 · 수정`, menu: domain, entities: [domain], status: 'wip',
+      purpose: `${r0}이(가) ${domain} 하나를 새로 올리거나 고친다`, entry: `${domain} 목록 "+ ${know.submitLabel}" · 발화 "${domain} 올려줘"`, defaults: '필수 항목만 먼저, 선택 항목은 접힘',
+      sections: [
+        { name: '입력 폼', component: 'FormPanel', desc: `${know.fields.filter((f) => f.required && !/^(id|updatedAt|status)$/.test(f.id)).map((f) => f.label).join(' · ')} 필수` },
+        { name: '안내', component: 'Notice', desc: '정책 안내 · 입력 오류는 항목 아래에' },
+      ],
+      events: [{ element: 'FormPanel', event: '제출', result: `${domain} 저장 · 상세로 이동` }, { element: 'FormPanel', event: '취소', result: '목록으로' }],
+      states: [{ label: '신규', status: '정의됨' }, { label: '수정', status: '정의됨' }, { label: '입력 오류', status: '공통 패턴' }],
       outputs: { wireframe: '생성됨', design: '대기', publishing: '대기' }, roles: [r0], policies: [], review: agent,
     },
   ];
@@ -135,40 +135,66 @@ export function fillPermissions(rows: PermissionRow[], domains: string[]): Permi
 export interface IdentityDraft { next: Identity; fields: (keyof Identity)[]; basis: string }
 
 /**
- * AI 컨텍스트(첨부 자료의 본문 · 파일명)를 읽고 베이스 표를 쓴다. 값이 이미 있어도 자료에 근거가 있으면 덮어쓴다.
+ * AI 컨텍스트(첨부 자료의 본문 · 파일명)를 읽고 베이스 표를 쓴다. 미확정 항목만 쓰고, 확정된 항목은 제안으로 남긴다(덮어쓰지 않음).
  * 지금은 키워드 규칙(시뮬레이션). 서버가 생기면 이 함수 속만 Claude 호출로 바꾼다. 입력은 베이스 + 자료, 출력은 표 값 + 근거.
  */
 export function draftIdentity(identity: Identity): IdentityDraft {
   const docs = identity.contexts ?? [];
   const text = docs.map((c) => `${c.title}\n${c.content}`).join('\n');
-  const fields: (keyof Identity)[] = [];
-  const why: string[] = [];
-  const next: Identity = { ...identity };
   const pick = (pairs: [RegExp, string][]) => pairs.find(([re]) => re.test(text))?.[1];
 
+  /* 자료에서 읽어낸 후보. 어디에 넣을지는 아래에서 확정 여부를 보고 정한다. */
+  const cand: Partial<Record<keyof Identity, string | string[]>> = {};
+  const reason: Partial<Record<keyof Identity, string>> = {};
   const industry = pick([[/보험/, '금융 · 보험'], [/은행|증권|카드|대출/, '금융'], [/병원|의료|진료/, '의료'], [/학교|교육|수강/, '교육'], [/공공|민원|행정/, '공공'], [/제조|생산|공정/, '제조'], [/물류|배송|재고/, '유통 · 물류']]);
-  if (industry) { next.industry = industry; fields.push('industry'); why.push(`산업 ← 자료에 "${industry}" 계열 용어`); }
+  if (industry) { cand.industry = industry; reason.industry = `자료에 "${industry}" 계열 용어`; }
   const serviceType = pick([[/영업\s*지원|영업/, '영업지원시스템'], [/고객\s*센터|상담/, '고객센터 시스템'], [/결재|승인/, '결재 시스템'], [/관리/, '업무 관리 시스템']]);
-  if (serviceType) { next.serviceType = serviceType; fields.push('serviceType'); why.push(`서비스 성격 ← "${serviceType}"`); }
+  if (serviceType) { cand.serviceType = serviceType; reason.serviceType = `"${serviceType}"`; }
   const user = pick([[/설계사|FC|모집인/, '설계사'], [/고객/, '고객'], [/직원|임직원/, '직원'], [/관리자/, '관리자']]);
-  if (user) { next.user = user; fields.push('user'); why.push(`사용자 ← "${user}"`); }
-
+  if (user) { cand.user = user; reason.user = `"${user}"`; }
   const ROLE_WORDS = ['승인권자', '요청자', '재무팀', '설계사', '지점장', '심사자', '관리자', '상담사', '운영팀', '검토자', '팀장'];
   const roles = ROLE_WORDS.filter((r) => text.includes(r));
-  if (roles.length) { next.roles = Array.from(new Set([...roles])); fields.push('roles'); why.push(`내부 역할 ← 자료에 등장: ${roles.join(' · ')}`); }
-
+  if (roles.length) { cand.roles = roles; reason.roles = `자료에 등장: ${roles.join(' · ')}`; }
   const DOMAIN_WORDS = ['결재', '고객', '계약', '청약', '상품', '정산', '수수료', '보전', '상담', '민원', '일정', '예산', '문의'];
   const domains = DOMAIN_WORDS.filter((w) => new RegExp(`${w}(?!자|권자)`).test(text));
-  if (domains.length) { next.domains = domains; fields.push('domains'); why.push(`핵심 업무 영역 ← 자료에 등장: ${domains.join(' · ')}`); }
-
+  if (domains.length) { cand.domains = domains; reason.domains = `자료에 등장: ${domains.join(' · ')}`; }
   const channel = pick([[/태블릿/, '태블릿 우선, 웹 대응'], [/모바일|앱/, '모바일 우선, 웹 대응'], [/웹|PC|데스크톱/, '웹 · 데스크톱 우선, 모바일 대응']]);
-  if (channel) { next.channel = channel; fields.push('channel'); why.push(`채널 ← "${channel}"`); }
-
+  if (channel) { cand.channel = channel; reason.channel = `"${channel}"`; }
   const donts = text.split(/\n/).map((l) => l.trim()).filter((l) => /하지 않는다|금지|노출하지|안 된다/.test(l)).map((l) => l.replace(/^REQ-\d+\s*/, '').slice(0, 40));
-  if (donts.length) { next.donts = Array.from(new Set([...identity.donts, ...donts])); fields.push('donts'); why.push(`하지 않는 것 ← 금지 문장 ${donts.length}건`); }
+  if (donts.length) { cand.donts = donts; reason.donts = `금지 문장 ${donts.length}건`; }
 
-  const basis = docs.length ? `AI 컨텍스트 ${docs.length}건(${docs.map((c) => c.title).join(', ')})에서 추출 · ${why.join(' / ')}` : '자료가 없어 베이스를 바꾸지 않음';
-  next.agentDraft = fields.length ? { at: new Date().toISOString().slice(0, 16).replace('T', ' '), fields, basis } : undefined;
+  /* 확정된 항목은 덮어쓰지 않는다: 다른 값이면 제안(agentProposals)으로만 남긴다. 미확정 항목은 초안으로 쓴다(목록은 기존 값과 합침). */
+  const fields: (keyof Identity)[] = [];
+  const why: string[] = [];
+  const kept: string[] = [];
+  const next: Identity = { ...identity };
+  const proposals: NonNullable<Identity['agentProposals']> = {};
+  const at = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const label = (k: keyof Identity) => IDENTITY_FIELDS.find((f) => f.key === k)?.label ?? String(k);
+  for (const k of Object.keys(cand) as (keyof Identity)[]) {
+    const c = cand[k]!;
+    const confirmed = !!identity.fieldReview?.[k]?.confirmedAt;
+    const cur = identity[k] as string | string[];
+    if (Array.isArray(c)) {
+      const have = Array.isArray(cur) ? cur : [];
+      const added = c.filter((x) => !have.includes(x));
+      if (confirmed) { if (added.length) { proposals[k] = { value: added, at, reason: reason[k] ?? '' }; kept.push(label(k)); } continue; }
+      if (!added.length && have.length) continue;
+      (next as Record<string, unknown>)[k] = Array.from(new Set([...have, ...added]));
+    } else {
+      if (confirmed) { if (c !== cur) { proposals[k] = { value: c, at, reason: reason[k] ?? '' }; kept.push(label(k)); } continue; }
+      if (c === cur) continue;
+      (next as Record<string, unknown>)[k] = c;
+    }
+    fields.push(k); why.push(`${label(k)} ← ${reason[k]}`);
+  }
+
+  const basis = docs.length
+    ? `AI 컨텍스트 ${docs.length}건(${docs.map((c) => c.title).join(', ')})에서 추출${why.length ? ` · ${why.join(' / ')}` : ''}${kept.length ? ` · 확정된 ${kept.join(' · ')}은(는) 덮어쓰지 않고 제안으로 남김` : ''}`
+    : '자료가 없어 베이스를 바꾸지 않음';
+  next.contexts = docs.map((c) => ({ ...c, analyzedAt: at }));
+  next.agentDraft = fields.length ? { at, fields, basis } : undefined;
+  next.agentProposals = Object.keys(proposals).length ? proposals : undefined;
   return { next, fields, basis };
 }
 

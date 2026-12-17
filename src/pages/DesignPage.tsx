@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../components/Layout';
-import { AiPanel, Button, Field, FieldSelect, InfoBox, ListEditor, PageDetail, PageHead, SectionHead, SourceModal, Tabs, Tag, TagsField } from '../components/ui';
+import { AiPanel, Button, Field, FieldSelect, InfoBox, ListEditor, PageDetail, PageHead, SectionHead, SourceModal, Tag, TagsField } from '../components/ui';
 import { ComponentSample } from '../components/ComponentSample';
 import { useProject } from '../store/ProjectContext';
 import { BASIC_NAMES, DOMAIN_COMPONENTS } from '../a2ui/catalog';
+import { AssetList, DetailNav } from '../components/AssetList';
 import type { ComponentCategory, DesignComponent, DesignToken, DesignTokens } from '../data/project';
 
 const TABS = ['베이스', '토큰', '컴포넌트', '업무 공통 패턴'];
@@ -18,8 +19,9 @@ export default function DesignPage() {
   const tab = TABS.includes(params.get('tab') ?? '') ? (params.get('tab') as string) : params.get('component') ? '컴포넌트' : '베이스';
   const setTab = (t: string) => setParams((p) => { p.set('tab', t); return p; });
   const focusKey = params.get('component');
-  const selectedId = params.get('cmp') ?? components.find((c) => c.key === focusKey)?.id ?? components[0]?.id;
-  const selected = components.find((c) => c.id === selectedId) ?? components[0];
+  /* cmp 가 없으면 목록. 고른 것만 상세 */
+  const selectedId = params.get('cmp') ?? components.find((c) => c.key === focusKey)?.id;
+  const selected = components.find((c) => c.id === selectedId);
   const select = (id: string) => setParams((p) => { p.set('tab', '컴포넌트'); p.set('cmp', id); p.delete('component'); return p; });
 
   const allTokens = useMemo(() => (Object.keys(tokens) as (keyof DesignTokens)[]).flatMap((g) => tokens[g]), [tokens]);
@@ -43,9 +45,22 @@ export default function DesignPage() {
   return (
     <Workspace
       side={<NavGroup items={TABS.map((t) => ({ to: `/design?tab=${t}`, label: t, active: tab === t, onClick: () => setTab(t) }))} />}
+      aside={tab === '컴포넌트' && selected ? (
+        <ComponentProps
+          key={selected.id}
+          c={selected}
+          onChange={(fn) => updateComponent(selected.id, fn)}
+          onRemove={() => { setComponents((list) => list.filter((x) => x.id !== selected.id)); setParams((p) => { p.delete('cmp'); return p; }); }}
+          allTokens={allTokens}
+          components={components}
+          skills={skills}
+          screens={screens}
+          patterns={patterns}
+          catalog={inCatalog(selected.key)}
+        />
+      ) : undefined}
     >
-      <PageHead title="디자인 워크스페이스" meta="토큰 → 컴포넌트 → 업무 공통 패턴" actions={<Button>브랜드 가이드에서 추출</Button>} />
-      <Tabs items={TABS} value={tab} onChange={setTab} />
+      <PageHead title="디자인 워크스페이스" meta="토큰 → 컴포넌트 → 업무 공통 패턴" actions={tab === '컴포넌트' ? <Button onClick={addComponent}>+ 컴포넌트</Button> : undefined} />
 
       {tab === '베이스' && (
         <>
@@ -58,42 +73,30 @@ export default function DesignPage() {
           </div>
           <div className="panel">
             {DESIGN_RULES.map((r, i) => <div key={r} className="step"><span className="n">{i + 1}</span><span className="t">{r}</span></div>)}
-            <p className="hint">베이스가 정한 산업 · 사용자 · 채널 위에서 토큰 → 컴포넌트 → 공통 패턴 순서로 쌓아요.</p>
+            <p className="hint">베이스가 정한 산업 · 사용자 · 채널 위에서 토큰 → 컴포넌트 → 공통 패턴 순서로 쌓습니다.</p>
           </div>
         </>
       )}
 
       {tab === '토큰' && <TokenTab tokens={tokens} setTokens={setTokens} />}
 
+      {tab === '컴포넌트' && !selected && (
+        <AssetList
+          storageKey="components"
+          groupLabel="분류"
+          nameLabel="컴포넌트"
+          metaLabel="변형 · 상태"
+          rows={components.map((c) => {
+            const cat = inCatalog(c.key);
+            return { id: c.id, title: <strong>{c.name}</strong>, text: `${c.name} ${c.key} ${c.variants.join(' ')}`, group: c.category, status: cat, to: `/design?tab=컴포넌트&cmp=${c.id}`, meta: <><span className="mono">{c.key}</span> · {c.variants.join(', ')} · {c.states.join(', ')}</>, statusNode: <Tag tone={cat === '대기' ? undefined : 'ok'}>{cat}</Tag> };
+          })}
+        />
+      )}
+
       {tab === '컴포넌트' && selected && (
         <div className="comp-layout">
-          <div className="comp-list">
-            <div className="comp-list-head"><strong>컴포넌트 전체 ({components.length})</strong><Button size="sm" onClick={addComponent}>+ 추가</Button></div>
-            {CATEGORIES.map((cat) => (
-              <div key={cat} className="comp-group">
-                <div className="legend">{cat}</div>
-                {components.filter((c) => c.category === cat).map((c) => (
-                  <button key={c.id} type="button" className={`comp-row${c.id === selected.id ? ' active' : ''}`} onClick={() => select(c.id)}>
-                    <span>{c.name}</span><span className="mono">{c.id}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-
+          <DetailNav list={{ to: '/design?tab=컴포넌트', label: '컴포넌트' }} storageKey="components" crumbs={[selected.category, selected.name]} ids={components.map((c) => c.id)} current={selected.id} toOf={(x) => `/design?tab=컴포넌트&cmp=${x}`} />
           <ComponentStage key={selected.id} c={selected} onChange={(fn) => updateComponent(selected.id, fn)} catalog={inCatalog(selected.key)} />
-
-          <ComponentProps
-            c={selected}
-            onChange={(fn) => updateComponent(selected.id, fn)}
-            onRemove={() => { setComponents((list) => list.filter((x) => x.id !== selected.id)); setParams((p) => { p.delete('cmp'); return p; }); }}
-            allTokens={allTokens}
-            components={components}
-            skills={skills}
-            screens={screens}
-            patterns={patterns}
-            catalog={inCatalog(selected.key)}
-          />
         </div>
       )}
 
@@ -102,7 +105,7 @@ export default function DesignPage() {
           <SectionHead title="업무 공통 패턴" />
           <div className="panel">
             <ListEditor numbered items={patterns} onChange={(items) => setPatterns(() => items)} add="패턴 추가" placeholder="예: 목록 + 카드 반복" />
-            <p className="hint">패턴은 "어떤 컴포넌트를 어떤 순서로"의 규칙이에요. 스킬의 화면 조립 단계가 이 패턴 이름을 참조합니다.</p>
+            <p className="hint">패턴은 "어떤 컴포넌트를 어떤 순서로"의 규칙입니다. 스킬의 화면 조립 단계가 이 패턴 이름을 참조합니다.</p>
           </div>
         </>
       )}
@@ -111,7 +114,7 @@ export default function DesignPage() {
         {mismatches.length > 0 ? (
           <AiPanel
             eyebrow="불일치 경고 · 엔티티 ↔ 컴포넌트"
-            message={`엔티티 '${mismatches[0].entity.name}'의 상태 '${mismatches[0].missing.join(', ')}'이(가) ${mismatches[0].component.name}(${mismatches[0].component.key}) 변형에 없어요. 변형에 추가할까요?`}
+            message={`엔티티 '${mismatches[0].entity.name}'의 상태 '${mismatches[0].missing.join(', ')}'이(가) ${mismatches[0].component.name}(${mismatches[0].component.key}) 변형에 없습니다. 변형에 추가하시겠습니까?`}
             primary="변형에 추가"
             secondary="나중에"
             onPrimary={() => updateComponent(mismatches[0].component.id, (c) => ({ ...c, variants: [...c.variants, ...mismatches[0].missing] }))}
@@ -119,13 +122,13 @@ export default function DesignPage() {
             link={{ to: `/plan/entities/${mismatches[0].entity.id}`, label: `엔티티 "${mismatches[0].entity.name}" 열기` }}
           />
         ) : (
-          <><h4>엔티티 ↔ 컴포넌트</h4><div className="legend">도메인 컴포넌트의 변형이 엔티티 상태와 모두 맞아요.</div></>
+          <><h4>엔티티 ↔ 컴포넌트</h4><div className="legend">도메인 컴포넌트의 변형이 엔티티 상태와 모두 맞습니다.</div></>
         )}
         <h4>피그마 동기화</h4>
         <div className="kv-row"><span>토큰 → Variables</span><span className="v strong">동기화됨</span></div>
         <div className="kv-row"><span>컴포넌트 → Figma</span><span className="v">{components.filter((c) => c.figma.includes('대기') || c.figma === '초안').length}건 대기</span></div>
         <h4>A2UI 카탈로그</h4>
-        <div className="legend">도메인 컴포넌트 {DOMAIN_COMPONENTS.length}개가 카탈로그에 등록돼 있어요. 에이전트는 이 이름만 써서 화면을 조립합니다. <Link to="/publish?tab=컴포넌트">빌드에서 코드 보기 →</Link></div>
+        <div className="legend">도메인 컴포넌트 {DOMAIN_COMPONENTS.length}개가 카탈로그에 등록되어 있습니다. 에이전트는 이 이름만 써서 화면을 조립합니다. <Link to="/publish?tab=컴포넌트">빌드에서 코드 보기 →</Link></div>
       </PageDetail>
     </Workspace>
   );
@@ -144,7 +147,7 @@ function TokenTab({ tokens, setTokens }: { tokens: DesignTokens; setTokens: (fn:
 
   return (
     <>
-      <div className="legend" style={{ marginBottom: 8 }}>AI 추출 디자인 시스템 토큰 · 값을 고치면 저장 시점에 미리보기에 반영돼요</div>
+      <div className="legend" style={{ marginBottom: 8 }}>AI 추출 디자인 시스템 토큰 · 값을 고치면 저장 시점에 미리보기에 반영됩니다</div>
       <SectionHead title={`Color (${tokens.color.length})`} action={<Button size="sm" onClick={() => add('color', 'color.new', '#999999')}>+ 색</Button>} />
       <table className="table token-table">
         <thead><tr><th className="fit">색</th><th className="fit">값</th><th>이름</th><th className="fit"></th><th className="fit">색</th><th className="fit">값</th><th>이름</th><th className="fit"></th></tr></thead>
@@ -326,7 +329,7 @@ function ComponentProps({ c, onChange, onRemove, allTokens, components, skills, 
         <tr><td>공통 패턴</td><td className="num">{usedByPatterns.length}</td><td>{usedByPatterns.join(', ') || <span className="legend">—</span>}</td></tr>
         <tr><td>컴포넌트</td><td className="num">{usedByComponents.length}</td><td>{usedByComponents.map((x) => <Link key={x.id} to={`/design?tab=컴포넌트&cmp=${x.id}`}>{x.name}</Link>)}{usedByComponents.length === 0 && <span className="legend">—</span>}</td></tr>
       </tbody></table>
-      {usedBySkills.length === 0 && usedByScreens.length === 0 && <div className="legend">아직 어떤 스킬 · 화면도 이 컴포넌트를 쓰지 않아요. 스킬 절차 단계의 값이나 화면 영역 구성에 코드명 <span className="mono">{c.key}</span>을 쓰면 여기에 집계돼요.</div>}
+      {usedBySkills.length === 0 && usedByScreens.length === 0 && <div className="legend">아직 어떤 스킬 · 화면도 이 컴포넌트를 쓰지 않습니다. 스킬 절차 단계의 값이나 화면 영역 구성에 코드명 <span className="mono">{c.key}</span>을 쓰면 여기에 집계됩니다.</div>}
 
       <SourceModal title={`코드 · ${c.name} (${c.key})`} open={showCode} onClose={() => setShowCode(false)} sources={[
         { label: '컴포넌트 명세 (JSON)', text: JSON.stringify({ ...c, catalog, usedBy: { skills: usedBySkills.map((s) => s.id), screens: usedByScreens.map((s) => s.id) } }, null, 2) },

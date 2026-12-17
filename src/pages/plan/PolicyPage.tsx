@@ -1,14 +1,28 @@
 import { Navigate, useParams } from 'react-router-dom';
 import { TaskPlanSide, Workspace } from '../../components/Layout';
-import { AiPanel, Button, ConfirmControl, Field, FieldArea, FieldSelect, ItemStrip, LinkList, PageDetail, PageHead, SectionHead, StatusDot } from '../../components/ui';
+import { AiPanel, ConfirmControl, Field, FieldArea, FieldSelect, LinkList, PageDetail, PageHead, SectionHead } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import type { Policy } from '../../data/project';
+import { AssetList, DetailNav, reviewStatus } from '../../components/AssetList';
 
 export default function PolicyPage() {
   const { id } = useParams();
-  const { policies, updatePolicyApply, updatePolicy, confirmItem } = useProject();
+  const { policies, entities, updatePolicyApply, updatePolicy, confirmItem } = useProject();
+  /* 정책의 영역: ID 가운데 토막(POL-APPROVAL-001 → ENT-APPROVAL)의 엔티티 이름 */
+  const groupOf = (p: Policy) => entities.find((e) => e.id === `ENT-${p.id.split('-')[1]}`)?.name ?? '기타';
 
-  if (!id) return <Navigate to={`/plan/policies/${policies[0].id}`} replace />;
+  if (!id) {
+    return (
+      <Workspace side={<TaskPlanSide />}>
+        <PageHead title="정책 카드" meta={`${policies.length}개 · 조건 → 행동 · 예외 · 적용 방식. 스킬과 화면이 참조하는 규칙`} />
+        <AssetList
+          storageKey="policies"
+          rows={policies.map((p) => ({ id: p.id, title: <strong>{p.title}</strong>, text: `${p.title} ${p.condition.subject} ${p.condition.field} ${p.action}`, group: groupOf(p), status: reviewStatus(p.review), review: p.review, to: `/plan/policies/${p.id}`, meta: `${p.condition.subject} ${p.condition.field} ${p.condition.op} ${p.condition.value} → ${p.action}` }))}
+          metaLabel="조건 → 행동"
+        />
+      </Workspace>
+    );
+  }
   const policy = policies.find((p) => p.id === id);
   if (!policy) return <Navigate to="/plan/policies" replace />;
 
@@ -19,7 +33,7 @@ export default function PolicyPage() {
     <Workspace
       side={<TaskPlanSide />}
     >
-      <ItemStrip title="정책 카드" items={policies.map((p) => ({ to: `/plan/policies/${p.id}`, label: <><StatusDot review={p.review} /> {p.title}</>, sub: p.id }))} add="정책 카드" />
+      <DetailNav list={{ to: '/plan/policies', label: '정책 카드' }} storageKey="policies" crumbs={[groupOf(policy), policy.title]} ids={policies.map((p) => p.id)} current={policy.id} toOf={(x) => `/plan/policies/${x}`} />
       <PageHead
         eyebrow={<span className="edit-row" style={{ marginBottom: 0 }}><span className="fixed">{policy.id} · {policy.version} · 소유:</span><Field size="sm" width={120} value={policy.owner} onChange={(v) => patch((p) => ({ ...p, owner: v }))} /></span>}
         title={<><Field size="title" value={policy.title} onChange={(v) => patch((p) => ({ ...p, title: v }))} /> <ConfirmControl review={policy.review} onConfirm={() => confirmItem('policy', policy.id)} /></>}
@@ -53,7 +67,7 @@ export default function PolicyPage() {
         </label>
       </div>
 
-      <SectionHead title="의사결정표 · 고객 공유용 보기" action={<Button>고객에게 보내기</Button>} />
+      <SectionHead title="의사결정표" />
       <table className="table">
         <thead><tr><th>{policy.id.startsWith('POL-APPROVAL-004') ? '금액' : policy.id === 'POL-APPROVAL-002' ? '요청자' : policy.id === 'POL-APPROVAL-003' ? '마감' : '금액'}</th><th>{policy.id === 'POL-APPROVAL-001' ? '예산 코드' : '조건'}</th><th>결과</th></tr></thead>
         <tbody>

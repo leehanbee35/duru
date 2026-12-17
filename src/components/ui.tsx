@@ -17,7 +17,7 @@ export function Button({
   const ro = useContext(ReadOnlyContext);
   const cls = ['btn', variant !== 'default' ? variant : '', size ?? ''].filter(Boolean).join(' ');
   return (
-    <button type={type} className={cls} onClick={onClick} disabled={disabled || (ro && !view)} title={ro && !view ? '읽기 전용 권한이에요' : title}>
+    <button type={type} className={cls} onClick={onClick} disabled={disabled || (ro && !view)} title={ro && !view ? '읽기 전용 권한입니다' : title}>
       {children}
     </button>
   );

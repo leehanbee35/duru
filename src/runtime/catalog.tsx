@@ -2,10 +2,11 @@
  * 도메인 A2UI 카탈로그.
  *
  * 기본 카탈로그(Column, Row, Text, Button …)에 이 프로젝트의 도메인 컴포넌트
- * (MetricCard, FilterBar, ApprovalCard, RecordCard, FieldList, EmptyState, ConfirmPanel, Notice)를 더한 것.
+ * (MetricCard, FilterBar, ApprovalCard, RecordCard, FieldList, FormPanel, EmptyState, ConfirmPanel, Notice)를 더한 것.
  * 자산 패키지의 "A2UI 카탈로그" 항목이 바로 이 정의이고, 고객사 에이전트는
  * 이 카탈로그의 컴포넌트 이름만 써서 화면을 조립한다.
  */
+import { useState } from 'react';
 import { z } from 'zod';
 import { createComponentImplementation, type ReactCatalogComponent } from '@a2ui/react';
 import {
@@ -227,7 +228,62 @@ export const FieldList = createComponentImplementation(FieldListApi, ({ props })
   </div>
 ));
 
-export const DOMAIN_COMPONENTS: ReactCatalogComponent[] = [MetricCard, FilterBar, ApprovalCard, RecordCard, FieldList, EmptyState, ConfirmPanel, Notice];
+/* ── FormPanel: 한 건을 등록 · 수정하는 입력 폼 ── */
+const FormFieldSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  type: z.enum(['text', 'textarea', 'number', 'money', 'date', 'datetime', 'select', 'user']).optional(),
+  required: z.boolean().optional(),
+  placeholder: z.string().optional(),
+  options: z.array(z.string()).optional(),
+  value: z.string().optional(),
+  hint: z.string().optional(),
+});
+const FormPanelApi = {
+  name: 'FormPanel',
+  schema: z.object({
+    title: CommonSchemas.DynamicString.optional(),
+    fields: z.array(FormFieldSchema),
+    submitLabel: CommonSchemas.DynamicString.optional(),
+    onSubmit: CommonSchemas.Action,
+    onCancel: CommonSchemas.Action.optional(),
+    weight: z.number().optional(),
+  }),
+};
+export const FormPanel = createComponentImplementation(FormPanelApi, ({ props }) => {
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(props.fields.map((f) => [f.id, f.value ?? ''])));
+  const set = (id: string, v: string) => setValues((s) => ({ ...s, [id]: v }));
+  return (
+    <form className="a2-form" onSubmit={(e) => { e.preventDefault(); void props.onSubmit(); }}>
+      {props.title && <div className="t">{String(props.title)}</div>}
+      <div className="grid">
+        {props.fields.map((f) => {
+          const t = f.type ?? 'text';
+          const wide = t === 'textarea';
+          const common = { id: `ff-${f.id}`, required: f.required, placeholder: f.placeholder, value: values[f.id] ?? '', onChange: (e: { target: { value: string } }) => set(f.id, e.target.value) };
+          return (
+            <label key={f.id} className={`f${wide ? ' wide' : ''}`}>
+              <span className="l">{f.label}{f.required && <em>*</em>}</span>
+              {t === 'textarea' && <textarea {...common} rows={3} />}
+              {t === 'select' && <select {...common}><option value="">선택</option>{(f.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}</select>}
+              {(t === 'text' || t === 'user') && <input {...common} type="text" />}
+              {(t === 'number' || t === 'money') && <span className="unit-wrap"><input {...common} type="number" inputMode="numeric" />{t === 'money' && <span className="unit">원</span>}</span>}
+              {t === 'date' && <input {...common} type="date" />}
+              {t === 'datetime' && <input {...common} type="datetime-local" />}
+              {f.hint && <span className="hint">{f.hint}</span>}
+            </label>
+          );
+        })}
+      </div>
+      <div className="actions">
+        <button type="submit" className="primary">{String(props.submitLabel ?? '저장')}</button>
+        {props.onCancel && <button type="button" onClick={() => void props.onCancel?.()}>취소</button>}
+      </div>
+    </form>
+  );
+});
+
+export const DOMAIN_COMPONENTS: ReactCatalogComponent[] = [MetricCard, FilterBar, ApprovalCard, RecordCard, FieldList, FormPanel, EmptyState, ConfirmPanel, Notice];
 
 /** 기본 카탈로그 구현(Web Components). basicCatalog가 쓰는 것과 같은 목록. */
 const BASIC: readonly ReactCatalogComponent[] = [
@@ -239,7 +295,7 @@ const BASIC: readonly ReactCatalogComponent[] = [
 export const BASIC_NAMES: string[] = (BASIC as unknown as { name: string }[]).map((c) => c.name);
 /** 도메인 컴포넌트의 props 이름(zod 스키마 키). 카탈로그 탭 · AGENTS.md가 쓴다. */
 export const DOMAIN_PROPS: Record<string, string[]> = Object.fromEntries(
-  [MetricCardApi, FilterBarApi, ApprovalCardApi, RecordCardApi, FieldListApi, EmptyStateApi, ConfirmPanelApi, NoticeApi].map((a) => [a.name, Object.keys((a.schema as unknown as { shape: Record<string, unknown> }).shape ?? {})]),
+  [MetricCardApi, FilterBarApi, ApprovalCardApi, RecordCardApi, FieldListApi, FormPanelApi, EmptyStateApi, ConfirmPanelApi, NoticeApi].map((a) => [a.name, Object.keys((a.schema as unknown as { shape: Record<string, unknown> }).shape ?? {})]),
 );
 
 export const approvalCatalog = new Catalog<ReactCatalogComponent, FunctionImplementation>(

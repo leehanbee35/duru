@@ -29,6 +29,8 @@ const readText = (f: File) => new Promise<string>((res) => { const r = new FileR
 export function ContextBlock() {
   const { identity, canEditBase, updateIdentity, viewerRole, draftBase, agentBusy } = useProject();
   const docs = identity.contexts ?? [];
+  /* 분석 전 파일: 첨부만 하고 에이전트가 아직 안 읽은 것. 하나라도 있으면 표 아래 오른쪽에 분석 버튼이 뜬다 */
+  const pending = docs.filter((d) => !d.analyzedAt);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -66,7 +68,6 @@ export function ContextBlock() {
           <>
             <input ref={inputRef} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
             <Button size="sm" onClick={() => inputRef.current?.click()} disabled={busy > 0}>{busy > 0 ? '붙이는 중…' : '+ 파일 첨부'}</Button>
-            <Button size="sm" variant="primary" onClick={draftBase} disabled={agentBusy || docs.length === 0} title="첨부한 자료를 에이전트가 읽고 아래 베이스 10개 항목의 초안을 씁니다">{agentBusy ? '에이전트가 읽는 중…' : '자료 읽고 베이스 초안 쓰기 ↓'}</Button>
           </>
         ) : undefined}
       />
@@ -78,7 +79,7 @@ export function ContextBlock() {
         onDrop={onDrop}
       >
         {docs.length === 0 ? (
-          <div className="context-empty">{canEditBase ? '여기에 파일을 끌어다 놓거나 "파일 첨부"를 눌러요.' : '첨부된 자료가 없어요.'}</div>
+          <div className="context-empty">{canEditBase ? '여기에 파일을 끌어다 놓거나 "파일 첨부"를 누릅니다.' : '첨부된 자료가 없습니다.'}</div>
         ) : (
           <table className="table context-table">
             <thead><tr><th className="fit">ID</th><th>파일</th><th className="fit">종류</th><th className="fit">크기</th><th className="fit">등록일</th><th className="fit"></th></tr></thead>
@@ -90,6 +91,7 @@ export function ContextBlock() {
                     <span className={`file-ext ${ext(d.title)}`}>{ext(d.title) || 'file'}</span>
                     <strong>{d.title}</strong>
                     {d.sample && <span className="tag" style={{ marginLeft: 8 }}>예시</span>}
+                    {!d.analyzedAt && <span className="tag warn" style={{ marginLeft: 8 }}>분석 전</span>}
                     {d.content && <span className="legend" style={{ marginLeft: 8 }}>본문 읽음 · {d.content.length.toLocaleString()}자</span>}
                   </td>
                   <td className="fit"><span className="tag" title="에이전트가 파일명 · 본문으로 판단한 종류">{d.kind}</span></td>
@@ -105,8 +107,14 @@ export function ContextBlock() {
             </tbody>
           </table>
         )}
-        {over && <div className="context-drop-hint">놓으면 첨부돼요</div>}
+        {over && <div className="context-drop-hint">놓으면 첨부됩니다</div>}
       </div>
+      {canEditBase && pending.length > 0 && (
+        <div className="context-foot">
+          <span className="legend">분석 전 자료 {pending.length}건</span>
+          <Button variant="primary" onClick={draftBase} disabled={agentBusy} title={`새로 첨부한 자료 ${pending.length}건을 에이전트가 읽고 베이스 10개 항목의 초안을 씁니다`}>{agentBusy ? 'AI 분석 중…' : 'AI 분석 후 베이스 반영'}</Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { canEditPath, useProject, VIEWER_ROLES, viewerLabel, type ViewerRole } f
 import { PageDetail, ReadOnlyContext } from './ui';
 import { SaveFab } from './SaveFab';
 import { LivePreview } from './LivePreview';
+import { CommandPalette } from './CommandPalette';
 
 /* ───── 상단 헤더: 로고 · 프로젝트 · 탭 · 조립 방식 · 버전 ───── */
 export function AppHeader() {
@@ -35,6 +36,7 @@ export function AppHeader() {
         ))}
       </nav>
       <div className="header-right">
+        <CommandPalette />
         <span className="dot-legend" aria-label="점 색 설명">
           <span><span className="dot agent" />에이전트 초안</span>
           <span><span className="dot human" />담당자 작성</span>
@@ -47,7 +49,7 @@ export function AppHeader() {
             </button>
             {alertOpen && (
               <div className="alert-menu" onMouseLeave={() => setAlertOpen(false)}>
-                <div className="legend">에이전트가 쓴 초안이에요. 눌러서 보고 확정하면 초록으로 바뀌어요.</div>
+                <div className="legend">에이전트가 쓴 초안입니다. 눌러서 보고 확정하면 초록으로 바뀝니다.</div>
                 {pendingDrafts.map((d) => (
                   <Link key={d.kind + d.id} to={d.to} onClick={() => setAlertOpen(false)}>
                     <span className="dot agent" /><span className="kind">{d.kindLabel}</span><span>{d.title}</span><span className="mono legend">{d.id}</span>
@@ -110,6 +112,8 @@ export interface NavItem {
   onClick?: () => void;
   /** 하위 묶음 제목 (링크 아님) */
   heading?: string;
+  /** 묶음 제목 위에 구분선 */
+  divider?: boolean;
 }
 
 export function NavGroup({ title, items, add, dashed }: { title?: string; items: NavItem[]; add?: string; dashed?: { label: string; count: number } }) {
@@ -122,7 +126,7 @@ export function NavGroup({ title, items, add, dashed }: { title?: string; items:
           <strong>{dashed.count}</strong>
         </div>
       )}
-      {items.map((it) => it.heading ? <div key={`h-${it.heading}`} className="nav-sub-heading">{it.heading}</div> : (
+      {items.map((it) => it.heading ? <div key={`h-${it.heading}`} className={`nav-sub-heading${it.divider ? ' divider' : ''}`}>{it.heading}</div> : (
         <NavLink
           key={it.to}
           to={it.to}
@@ -147,19 +151,17 @@ export function NavGroup({ title, items, add, dashed }: { title?: string; items:
 
 /* 기획 · 업무 단위 사이드 */
 export function TaskPlanSide() {
-  const { entities, pendingDrafts } = useProject();
+  const { pendingDrafts } = useProject();
   const has = (kind: string) => pendingDrafts.some((d) => d.kind === kind);
+  /* 메뉴는 섹션만. 엔티티 · 정책 · 스킬 항목은 각 섹션의 목록 페이지(검색 · 영역 · 상태 필터)에서 고른다 — 200개가 돼도 메뉴가 안 늘어난다 */
   return (
     <>
       <NavGroup
         items={[
           { to: '/plan/base', label: '베이스' },
           { to: '/plan/scenarios', label: '시나리오 맵', dot: has('scenario') },
-          { to: '/plan/entities', label: '엔티티 (업무 대상)', end: true },
-          ...entities.filter((e) => !e.common).map((e) => ({ to: `/plan/entities/${e.id}`, label: e.name, sub: true, subLabel: e.status === '베이스 제외' ? '제외' : e.status === '초안' ? '초안' : undefined, dot: pendingDrafts.some((d) => d.kind === 'entity' && d.id === e.id) })),
-          { to: '#common', heading: '공통 (전 영역)' },
-          ...entities.filter((e) => e.common).map((e) => ({ to: `/plan/entities/${e.id}`, label: e.name, sub: true, dot: pendingDrafts.some((d) => d.kind === 'entity' && d.id === e.id) })),
-          { to: '/plan/policies', label: '정책 카드' },
+          { to: '/plan/entities', label: '엔티티 (업무 대상)', dot: has('entity') },
+          { to: '/plan/policies', label: '정책 카드', dot: has('policy') },
           { to: '/plan/permissions', label: '권한 매트릭스' },
           { to: '/plan/skills', label: '업무 스킬', dot: has('skill') },
           { to: '/plan/evals', label: '평가 시나리오' },

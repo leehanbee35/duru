@@ -72,7 +72,7 @@ export default function SitemapPage() {
         <div style={{ marginTop: 20 }}>
           <AiPanel
             eyebrow="AI 제안 · 기존 메뉴에서 추출"
-            message="기존 시스템에 '결재 이력' 페이지가 있어요. 결재 메뉴에 추가할까요?"
+            message="기존 시스템에 '결재 이력' 페이지가 있습니다. 결재 메뉴에 추가하시겠습니까?"
             resolved={resolved[sugId]}
             onPrimary={() => resolveSuggestion(sugId, '추가')}
             onSecondary={() => resolveSuggestion(sugId, '무시')}

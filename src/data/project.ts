@@ -1,9 +1,20 @@
 // 프로젝트 샘플 데이터. PPT 1차 화면에 들어 있던 내용을 그대로 구조화했다.
 // 실제 서비스에서는 공통 원본 저장소(API)에서 내려온다.
+import { buildInboxMessages, SAMPLE_APPROVALS } from '../a2ui/messages';
 
 export type AgreeStatus = '합의됨' | '검토 중' | '초안';
-export type Domain = '결재' | '고객' | '계약';
-export type Role = '승인권자' | '요청자' | '재무팀';
+
+/** 누가 썼고 확정됐는지. 노랑(에이전트 초안) · 파랑(사람 작성) · 초록(확정) 점의 근거. */
+export interface Review { origin: 'agent' | 'human'; confirmedBy?: string; confirmedAt?: string }
+export type ReviewDot = 'agent' | 'human' | 'confirmed';
+export function reviewDot(r?: Review): ReviewDot {
+  if (r?.confirmedAt) return 'confirmed';
+  return r?.origin === 'agent' ? 'agent' : 'human';
+}
+export const REVIEW_LABEL: Record<ReviewDot, string> = { agent: '에이전트 초안', human: '사람 작성', confirmed: '확정' };
+/** 업무 영역 · 내부 역할은 베이스(아이덴티티)에서 정한다. 자유 문자열. */
+export type Domain = string;
+export type Role = string;
 
 export interface Scenario {
   id: string;
@@ -15,6 +26,7 @@ export interface Scenario {
   skillId?: string;
   entityId: string;
   evalCount: number;
+  review?: Review;
 }
 
 export interface EntityField {
@@ -49,6 +61,9 @@ export interface Entity {
   policies: string[];
   customerComment?: string;
   aiSuggestion?: { id: string; source: string; message: string; apply: () => Partial<Entity> };
+  /** 업무 영역에 속하지 않고 모든 영역이 같이 쓰는 엔티티 (사용자 · 첨부 · 이력 · 코드값) */
+  common?: boolean;
+  review?: Review;
 }
 
 export interface Policy {
@@ -66,6 +81,7 @@ export interface Policy {
   screenEffect: string;
   history: { version: string; note: string; date: string }[];
   aiCheck?: { title: string; message: string; link: string };
+  review?: Review;
 }
 
 export interface Skill {
@@ -80,6 +96,7 @@ export interface Skill {
   evalCount: number;
   lastRun: string;
   aiCheck?: { message: string };
+  review?: Review;
 }
 
 export interface PermissionRow {
@@ -102,6 +119,15 @@ export interface EvalCase {
 
 export type ScreenStatus = 'done' | 'wip' | 'none';
 
+/** 화면 그 자체: 에이전트가 쓴 A2UI v1.0 메시지(JSON). 사람이 보고 고치고 확정하면 이게 실제 화면이다. */
+export interface ScreenA2ui {
+  messages: Record<string, unknown>[];
+  by: '에이전트' | '사람';
+  at: string;
+  /** 무엇을 읽고 썼나 (엔티티 · 스킬 · 시나리오 · 정책) */
+  basis: string[];
+}
+
 export interface Screen {
   id: string;
   title: string;
@@ -117,6 +143,8 @@ export interface Screen {
   outputs: { wireframe: string; design: string; publishing: string };
   roles: Role[];
   policies: string[];
+  review?: Review;
+  a2ui?: ScreenA2ui;
 }
 
 export interface Flow {
@@ -133,6 +161,176 @@ export const project = {
   name: '[프로젝트명]',
   version: 'v0.3',
 };
+
+export interface DesignToken { name: string; value: string; label?: string; cssVar?: string }
+export interface DesignTokens { color: DesignToken[]; space: DesignToken[]; radius: DesignToken[]; type: DesignToken[] }
+
+export const designTokens: DesignTokens = {
+  color: [
+    { name: 'color.primary', label: 'Primary', cssVar: '--gray-900', value: '#111113' },
+    { name: 'color.surface', label: 'Surface', cssVar: '--gray-0', value: '#ffffff' },
+    { name: 'color.surface.muted', label: 'Surface Muted', cssVar: '--gray-100', value: '#f0f0f2' },
+    { name: 'color.border', label: 'Line', cssVar: '--gray-200', value: '#e4e4e7' },
+    { name: 'color.border.strong', label: 'Line Strong', cssVar: '--gray-900', value: '#111113' },
+    { name: 'color.text', label: 'Text', cssVar: '--gray-900', value: '#111113' },
+    { name: 'color.text.muted', label: 'Sub Text', cssVar: '--gray-500', value: '#71717a' },
+    { name: 'color.warn', label: 'Warning', cssVar: '--amber-500', value: '#d97706' },
+    { name: 'color.danger', label: 'Error', cssVar: '--red-500', value: '#dc2626' },
+    { name: 'color.info', label: 'Info', cssVar: '--blue-500', value: '#2563eb' },
+    { name: 'color.ok', label: 'Success', cssVar: '--green-600', value: '#16a34a' },
+    { name: 'color.warn.bg', label: 'Warning Background', value: '#fef3c7' },
+  ],
+  space: [['space.1', '4px', 'Gap-xs'], ['space.2', '8px', 'Gap-s'], ['space.3', '12px', 'Gap-m'], ['space.4', '16px', 'Gap-l'], ['space.6', '24px', 'Page-pad-x'], ['space.8', '32px', 'H-control']].map(([name, value, label]) => ({ name, value, label })),
+  radius: [['radius.s', '6px', 'R-xs'], ['radius.m', '10px', 'R-s'], ['radius.l', '14px', 'R-m'], ['radius.pill', '999px', 'R-pill']].map(([name, value, label]) => ({ name, value, label })),
+  type: [
+    { name: 'type.h1', label: 'Page Title (H1)', value: '30px / Bold(700) / Line-height 38px' },
+    { name: 'type.h2', label: 'Section Header (H2)', value: '22px / Bold(700) / Line-height 30px' },
+    { name: 'type.body', label: 'Body / Form input', value: '15px / Regular(400) / Line-height 22px' },
+    { name: 'type.caption', label: 'Caption', value: '13px / Regular(400) / Line-height 18px' },
+    { name: 'type.mono', label: 'Code · ID', value: '13px / ui-monospace / Line-height 18px' },
+  ],
+};
+
+export type ComponentCategory = '기본 요소' | '업무 공통 패턴' | '도메인 컴포넌트';
+export interface DesignComponent {
+  id: string;                 // CMP-001
+  name: string;               // 표시명 (한글)
+  key: string;                // 코드명. 스킬 단계 · 화면 영역이 이 이름으로 참조한다
+  category: ComponentCategory;
+  entity?: string;            // 도메인 컴포넌트가 따르는 엔티티
+  variants: string[];         // 변형
+  states: string[];           // 상태
+  props: string[];
+  tokens: string[];           // 쓰는 토큰 (DesignToken.name)
+  uses: string[];             // 쓰는 컴포넌트 (DesignComponent.key)
+  a11y: string[];             // 키보드 · 접근성 검수
+  figma: string;
+}
+
+const BASE_STATES = ['기본', '포커스', '비활성'];
+export const designComponents: DesignComponent[] = [
+  { id: 'CMP-001', name: '버튼', key: 'Button', category: '기본 요소', variants: ['default', 'primary', 'borderless'], states: [...BASE_STATES, '로딩'], props: ['label', 'variant', 'disabled', 'action'], tokens: ['color.primary', 'color.border', 'radius.s', 'space.3', 'type.body'], uses: ['Text'], a11y: ['Tab으로 포커스 이동 · Enter/Space로 실행', '비활성 상태는 포커스를 받지 않는지 확인', '로딩 중 중복 실행이 막히는지 확인'], figma: '동기화됨 · 12-08' },
+  { id: 'CMP-002', name: '입력', key: 'TextField', category: '기본 요소', variants: ['text', 'number', 'password'], states: [...BASE_STATES, '오류'], props: ['label', 'value', 'placeholder', 'validationRegexp', 'disabled'], tokens: ['color.border', 'color.danger', 'radius.s', 'space.3', 'type.body'], uses: ['Text'], a11y: ['라벨을 눌러도 입력창에 포커스가 가는지 확인', '오류 문구가 스크린리더에 읽히는지(aria-describedby)'], figma: '동기화됨 · 12-08' },
+  { id: 'CMP-003', name: '선택', key: 'ChoicePicker', category: '기본 요소', variants: ['chips', 'dropdown'], states: [...BASE_STATES], props: ['label', 'options', 'value', 'multiple'], tokens: ['color.primary', 'color.border.strong', 'radius.pill', 'space.2'], uses: ['Button'], a11y: ['화살표 키로 선택지 이동', '선택 상태가 색만으로 구분되지 않는지'], figma: '동기화됨 · 12-08' },
+  { id: 'CMP-004', name: '체크박스', key: 'CheckBox', category: '기본 요소', variants: ['기본'], states: ['기본', '선택', '포커스', '비활성', '오류'], props: ['label', 'value', 'disabled'], tokens: ['color.border', 'color.primary', 'radius.s'], uses: ['Text'], a11y: ['Tab으로 포커스 이동 · Space로 선택 전환', '라벨을 눌러도 체크박스가 선택되는지 확인'], figma: '동기화됨 · 12-08' },
+  { id: 'CMP-005', name: '날짜', key: 'DateTimeInput', category: '기본 요소', variants: ['date', 'datetime'], states: [...BASE_STATES, '오류'], props: ['label', 'value', 'min', 'max'], tokens: ['color.border', 'radius.s', 'type.body'], uses: ['TextField'], a11y: ['키보드로 직접 입력 가능(YYYY-MM-DD)', '달력 팝업 없이도 값 입력 가능'], figma: '초안' },
+  { id: 'CMP-006', name: '탭', key: 'Tabs', category: '기본 요소', variants: ['underline'], states: ['기본', '선택', '포커스'], props: ['tabs', 'value'], tokens: ['color.text', 'color.text.muted', 'color.border', 'space.6'], uses: ['Button'], a11y: ['좌우 화살표로 탭 이동', '선택 탭에 aria-selected'], figma: '초안' },
+  { id: 'CMP-007', name: '카드', key: 'Card', category: '기본 요소', variants: ['기본', '강조'], states: ['기본', '호버', '선택'], props: ['children'], tokens: ['color.surface', 'color.border', 'radius.m', 'space.4'], uses: [], a11y: ['클릭 가능한 카드는 role=button과 Enter 실행'], figma: '동기화됨 · 12-08' },
+
+  { id: 'CMP-101', name: '요약 숫자', key: 'MetricCard', category: '업무 공통 패턴', entity: '공통', variants: ['기본', '강조'], states: ['기본', '로딩'], props: ['label', 'value', 'unit', 'emphasis'], tokens: ['color.surface', 'color.border', 'radius.m', 'type.h2'], uses: ['Card', 'Text'], a11y: ['숫자와 단위가 한 덩어리로 읽히는지', '강조는 색과 굵기 둘 다로'], figma: '동기화됨 · 12-10' },
+  { id: 'CMP-102', name: '필터 한 줄', key: 'FilterBar', category: '업무 공통 패턴', entity: '공통', variants: ['단일 선택'], states: ['기본', '선택'], props: ['label', 'options', 'value', 'action'], tokens: ['color.primary', 'radius.pill', 'space.2'], uses: ['ChoicePicker'], a11y: ['그룹 라벨(role=group)', '선택 값 변경 시 목록이 다시 읽히는지'], figma: '동기화됨 · 12-08' },
+  { id: 'CMP-103', name: '빈 상태', key: 'EmptyState', category: '업무 공통 패턴', entity: '공통', variants: ['기본'], states: ['기본'], props: ['title', 'description'], tokens: ['color.border.strong', 'color.text.muted', 'radius.m', 'space.8'], uses: ['Text'], a11y: ['0건일 때 다음 행동이 안내되는지'], figma: '초안' },
+  { id: 'CMP-104', name: '확인 패널', key: 'ConfirmPanel', category: '업무 공통 패턴', entity: '공통', variants: ['기본'], states: ['기본', '처리 중'], props: ['title', 'description', 'confirmLabel', 'onConfirm', 'onCancel'], tokens: ['color.border.strong', 'color.surface.muted', 'radius.m'], uses: ['Button', 'Text'], a11y: ['role=alertdialog · 포커스가 패널로 이동', 'Esc로 취소'], figma: '초안' },
+  { id: 'CMP-105', name: '정책 안내', key: 'Notice', category: '업무 공통 패턴', entity: '공통', variants: ['warn', 'info', 'ok'], states: ['기본'], props: ['text', 'tone'], tokens: ['color.warn.bg', 'color.warn', 'radius.s'], uses: ['Text'], a11y: ['색만으로 구분하지 않고 문구로 톤을 알 수 있는지'], figma: '초안' },
+
+  { id: 'CMP-201', name: '결재 카드', key: 'ApprovalCard', category: '도메인 컴포넌트', entity: 'ENT-APPROVAL', variants: ['대기', '승인', '반려'], states: ['기본', '마감 임박', '재무 검토 필요', '호버'], props: ['title', 'amount', 'requester', 'dueDate', 'status', 'dueSoon', 'needsFinanceReview', 'canDecide', 'canWithdraw'], tokens: ['color.surface', 'color.border', 'color.warn.bg', 'radius.m', 'space.4'], uses: ['Card', 'Button', 'Notice'], a11y: ['카드 자체가 role=button · Enter로 상세', '카드 안 버튼은 카드 클릭과 분리(stopPropagation)'], figma: '동기화됨 · 12-10' },
+  { id: 'CMP-202', name: '고객 요약 카드', key: 'CustomerSummaryCard', category: '도메인 컴포넌트', entity: 'ENT-CUSTOMER', variants: ['정상', '휴면'], states: ['기본', '민원 있음'], props: ['name', 'customerNo', 'contractCount', 'lastContact'], tokens: ['color.surface', 'color.border', 'radius.m'], uses: ['Card', 'Text'], a11y: ['고객번호 마스킹 규칙이 읽기에도 적용되는지'], figma: '피그마 초안 대기' },
+  { id: 'CMP-203', name: '계약 카드', key: 'ContractCard', category: '도메인 컴포넌트', entity: 'ENT-CONTRACT', variants: ['유지', '실효', '해지'], states: ['기본', '만기 임박'], props: ['contractNo', 'product', 'premium', 'expiry'], tokens: ['color.surface', 'color.border', 'color.warn', 'radius.m'], uses: ['Card', 'Text'], a11y: ['만기 임박은 색과 문구 둘 다로'], figma: '피그마 초안 대기' },
+];
+
+export const designPatterns = ['요약 숫자 영역 (MetricCard ×n)', '필터 한 줄 (FilterBar)', '목록 + 카드 반복', '빈 상태 (EmptyState)', '확인 패널 (ConfirmPanel)', '정책 안내 (Notice)', '권한 없음 · 오류 (공통)'];
+
+/** 베이스: 이 사이트의 아이덴티티. 프로젝트 생성 시 확정되고 이후 수정할 수 없다. 모든 기획 · 디자인 · 검증이 이 위에서 이뤄진다. */
+export interface Identity {
+  tone: string;          // 톤 · 문체
+  donts: string[];       // 하지 않는 것
+  name: string;          // 프로젝트명. PM만 고친다
+  notes: Record<string, string>; // 항목별 "이 값이 정하는 것" (기본값은 IDENTITY_FIELDS.effect)
+  industry: string;      // 산업
+  serviceType: string;   // 서비스 성격
+  user: string;          // 사용자
+  roles: string[];       // 내부 역할
+  domains: string[];     // 핵심 업무 영역
+  channel: string;       // 채널
+  locale: string;        // 언어 · 지역
+  generation: string;    // 화면 생성 방식
+  fixedAt: string;
+  fixedBy: string;
+  /** AI 컨텍스트: 에이전트가 초안을 쓸 때 읽는 자료(요구사항 정의서 · 규정 · 용어집 …) */
+  contexts: ContextDoc[];
+  /** 에이전트가 표를 썼고 아직 사람이 저장(확정)하지 않았다. 변경 저장하면 지워진다 */
+  agentDraft?: { at: string; fields: (keyof Identity)[]; basis: string };
+  /** 항목별 확정 기록. 없으면 '사람 작성'(미확정) */
+  fieldReview?: Partial<Record<string, Review>>;
+}
+
+export const CONTEXT_KINDS = ['요구사항 정의서', '정책 · 규정', '용어집', '화면 가이드', '회의록', '기타'] as const;
+export type ContextKind = (typeof CONTEXT_KINDS)[number];
+/** 첨부 파일 한 건. 본체는 브라우저 저장소(store/files.ts)에 id 로 있고, 여기는 메타데이터다. */
+export interface ContextDoc {
+  id: string;
+  kind: ContextKind;
+  /** 파일명 */
+  title: string;
+  size: number;
+  mime: string;
+  /** 텍스트 파일이면 읽어 둔 본문. 에이전트가 읽는다. 그 밖의 형식은 서버가 생기면 추출 */
+  content: string;
+  addedBy: string;
+  addedAt: string;
+  /** 예시 데이터: 본체 파일이 없다 */
+  sample?: boolean;
+}
+
+export const identity: Identity = {
+  name: project.name,
+  tone: '존댓말 · 짧은 문장 · 결론 먼저 · 숫자는 단위와 함께',
+  donts: ['홍보 · 마케팅 · 이벤트 화면', '내부 용어 그대로 노출', '영어 화면 · 외래어 남용', '규제에 어긋나는 유도 문구'],
+  notes: {},
+  industry: '금융 · 보험',
+  serviceType: '영업지원시스템',
+  user: '고객',
+  roles: ['승인권자', '요청자', '재무팀'],
+  domains: ['결재', '고객', '계약'],
+  channel: '웹 · 데스크톱 우선, 모바일 대응',
+  locale: '한국어 · 대한민국',
+  generation: '에이전트 조립 (A2UI v1.0)',
+  fixedAt: '2026-12-11',
+  fieldReview: Object.fromEntries(['industry', 'serviceType', 'user', 'roles', 'domains', 'channel', 'locale', 'tone', 'donts', 'generation'].map((k) => [k, { origin: 'human', confirmedBy: '기획 PL 이민호', confirmedAt: '2026-12-11' }])),
+  fixedBy: '기획 PL 이민호',
+  contexts: [
+    { id: 'CTX-001', kind: '요구사항 정의서', title: '영업지원시스템_요구사항정의서_v2.xlsx', size: 184_320, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', addedBy: '기획 PL 이민호', addedAt: '2026-12-11', sample: true,
+      content: 'REQ-001 결재 요청자는 결재 현황을 한 화면에서 본다.\nREQ-002 승인권자는 결재를 승인 · 반려하며 반려 사유는 필수다.\nREQ-003 고객 요약은 최근 3건 상담과 보유 계약을 함께 보여준다.\nREQ-004 계약 상태 변경은 이력을 남기고 되돌릴 수 없다.' },
+    { id: 'CTX-002', kind: '용어집', title: '영업계약_용어집.docx', size: 61_440, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', addedBy: '기획 PL 이민호', addedAt: '2026-12-11', sample: true,
+      content: '결재: 요청 → 승인 · 반려로 끝나는 내부 승인 절차\n보전: 유지 중인 계약의 변경 · 부활 · 해지 업무\n청약: 계약 체결 전 고객의 가입 신청' },
+  ],
+};
+
+/** 받침 유무로 조사를 고른다. josa('고객') → '이', josa('회사') → '가' */
+export function josa(word: string, withBatchim = '이', without = '가') {
+  const c = word.trim().charCodeAt(word.trim().length - 1);
+  if (Number.isNaN(c) || c < 0xac00 || c > 0xd7a3) return withBatchim;
+  return (c - 0xac00) % 28 ? withBatchim : without;
+}
+
+
+/** 한 줄 정의와 설명은 표의 값으로 조립된다. 표를 고치면 여기도 따라 바뀐다. */
+export function identityText(i: Identity) {
+  const domains = i.domains.join(' · ') || '핵심 업무';
+  const roles = i.roles.join(' · ');
+  const headline = `${domains} 업무를 ${i.user}${josa(i.user)} 직접 처리하는 ${i.industry} ${i.serviceType}`;
+  const paragraphs = [
+    `${i.user}${josa(i.user)} 하루에도 여러 번 하는 ${domains} 처리를 빠르고 틀림없이 끝내는 데 목적이 있다.${roles ? ` 내부에서는 ${roles}${josa(roles, '이', '가')} 함께 움직인다.` : ''}`,
+    `화면은 설명이 아니라 처리를 위해 존재한다. 사용자가 할 말을 먼저 하면 ${i.generation}(으)로 필요한 화면을 조립해 보여주고 다음 행동을 제안한다.`,
+    `말투와 표기는 ${i.tone}. ${i.locale} 기준의 날짜 · 통화 형식을 따르고, ${i.channel}.`,
+    i.donts.length ? `하지 않는 것: ${i.donts.join(', ')}.` : '',
+  ].filter(Boolean);
+  return { headline, paragraphs };
+}
+
+/** 아이덴티티 항목마다 "무엇을 정하는지"와 "어느 페이지에 반영되는지" */
+export const IDENTITY_FIELDS: { key: keyof Identity; label: string; list?: boolean; effect: string; where: { to: string; label: string }[] }[] = [
+  { key: 'industry', label: '산업', effect: '용어, 규제(금융소비자보호법), 숫자 표기 규칙의 기준', where: [{ to: '/plan/policies', label: '정책 카드' }, { to: '/design?tab=토큰', label: '디자인 토큰' }] },
+  { key: 'serviceType', label: '서비스 성격', effect: '업무 처리가 목적. 홍보 · 마케팅 화면은 만들지 않는다', where: [{ to: '/plan/scenarios', label: '시나리오 맵' }, { to: '/page/screens', label: '화면 정의' }] },
+  { key: 'user', label: '사용자', effect: '모든 발화 예시와 화면은 이 사용자 관점. 내부 용어를 그대로 노출하지 않는다', where: [{ to: '/plan/scenarios', label: '시나리오 맵 · 발화' }, { to: '/plan/evals', label: '평가 시나리오' }] },
+  { key: 'roles', label: '내부 역할', list: true, effect: '권한 매트릭스의 행, 시나리오 맵 역할 필터, 유저 플로우의 역할 선택지', where: [{ to: '/plan/permissions', label: '권한 매트릭스' }, { to: '/plan/scenarios', label: '시나리오 맵' }, { to: '/page/flows', label: '유저 플로우' }] },
+  { key: 'domains', label: '핵심 업무 영역', list: true, effect: '시나리오 맵의 열, 사이트맵과 화면 정의의 메뉴', where: [{ to: '/plan/scenarios', label: '시나리오 맵' }, { to: '/page/sitemap', label: 'IA · 사이트맵' }, { to: '/page/screens', label: '화면 정의' }] },
+  { key: 'channel', label: '채널', effect: '기준 해상도 1440 / 390, 터치 크기 규칙', where: [{ to: '/design', label: '디자인 · 베이스' }] },
+  { key: 'locale', label: '언어 · 지역', effect: '날짜 · 통화 형식(원, YYYY-MM-DD), 존댓말 톤', where: [{ to: '/design', label: '디자인 · 베이스' }, { to: '/plan/evals', label: '평가 시나리오' }] },
+  { key: 'tone', label: '톤 · 문체', effect: '모든 화면 문구와 에이전트 안내문의 말투', where: [{ to: '/plan/skills', label: '업무 스킬' }, { to: '/plan/evals', label: '평가 시나리오' }] },
+  { key: 'donts', label: '하지 않는 것', list: true, effect: '이에 해당하는 제안은 AI가 거절한다', where: [{ to: '/plan/scenarios', label: '시나리오 맵' }, { to: '/page/screens', label: '화면 정의' }] },
+  { key: 'generation', label: '화면 생성 방식', effect: '화면은 코드가 아니라 자산에서 생성된다', where: [{ to: '/publish', label: '빌드' }] },
+];
 
 export const scenarios: Scenario[] = [
   { id: 'SCN-APV-001', title: '결재 현황 확인', domain: '결재', roles: ['승인권자', '요청자'], utterances: ['이번 주 결재 대기 건 정리해줘', '내가 올린 결재 어디까지 갔어?', '오늘 마감인 결재 있어?', '재무 검토 필요한 건만 보여줘'], status: '합의됨', skillId: 'approval-status-summary', entityId: 'ENT-APPROVAL', evalCount: 12 },
@@ -221,6 +419,82 @@ export const entities: Entity[] = [
     policies: [],
   },
 ];
+
+/** 공통 엔티티: 영역과 무관하게 모든 화면이 같이 쓴다. 에이전트 초안으로 들어오고 확정해야 초록이 된다. */
+const COMMON_NOTE = '에이전트 초안 · 모든 영역이 같이 쓰는 공통 엔티티. 베이스의 사용자 · 톤 · 언어 기준';
+export const commonEntities: Entity[] = [
+  {
+    id: 'ENT-USER', name: '사용자 · 조직', status: '초안', common: true,
+    fields: [
+      { id: 'userId', label: '사용자 ID', type: '코드', required: true, rule: '시스템 채번 · 화면 비노출' },
+      { id: 'name', label: '이름', type: '텍스트', required: true, rule: '고객 화면엔 이름만, 소속은 숨김' },
+      { id: 'role', label: '내부 역할', type: '상태', required: true, rule: '승인권자 · 요청자 · 재무팀 (베이스 내부 역할)' },
+      { id: 'org', label: '소속', type: '텍스트', required: false, rule: '부서명 · 코드값은 노출하지 않음' },
+      { id: 'delegate', label: '대리인', type: '사람', required: false, rule: '기간 포함 · 만료 시 자동 해제' },
+    ],
+    states: [
+      { key: 'active', label: '활성', actions: [{ label: '대리 지정', role: '승인권자' }], after: '' },
+      { key: 'away', label: '부재', actions: [], after: '대리인에게 권한 위임', from: 'active' },
+      { key: 'inactive', label: '비활성', actions: [], after: '행동 없음 · 이력만', from: 'active' },
+    ],
+    displayRules: ['항상 "이름 · 역할"만 표시, 부서 코드 · 사번은 노출하지 않음', '부재 중이면 대리인을 함께 표시'],
+    history: [{ version: 'v0.4', note: COMMON_NOTE, date: '2026-12-16' }],
+    component: { name: 'FieldList' }, skills: [], policies: [], review: { origin: 'agent' },
+  },
+  {
+    id: 'ENT-ATTACHMENT', name: '첨부 파일', status: '초안', common: true,
+    fields: [
+      { id: 'fileName', label: '파일명', type: '텍스트', required: true, rule: '확장자 포함 · 40자 넘으면 말줄임' },
+      { id: 'size', label: '크기', type: '숫자', required: true, rule: 'KB · MB 단위 자동' },
+      { id: 'mime', label: '종류', type: '코드', required: true, rule: '아이콘으로 표시 (PDF · 이미지 · 문서)' },
+      { id: 'uploadedBy', label: '올린 사람', type: '사람', required: true, rule: '사용자 엔티티 참조' },
+      { id: 'uploadedAt', label: '올린 시각', type: '일시', required: true, rule: 'YYYY-MM-DD HH:mm' },
+    ],
+    states: [
+      { key: 'uploading', label: '올리는 중', actions: [{ label: '취소', role: '요청자' }], after: '' },
+      { key: 'ready', label: '완료', actions: [{ label: '삭제', role: '요청자' }], after: '', from: 'uploading' },
+      { key: 'failed', label: '실패', actions: [{ label: '다시 올리기', role: '요청자' }], after: '', from: 'uploading' },
+    ],
+    displayRules: ['10MB 초과는 올리기 전에 안내', '이미지는 썸네일, 그 외는 아이콘 + 파일명'],
+    history: [{ version: 'v0.4', note: COMMON_NOTE, date: '2026-12-16' }],
+    component: { name: 'RecordCard' }, skills: [], policies: [], review: { origin: 'agent' },
+  },
+  {
+    id: 'ENT-COMMENT', name: '코멘트 · 이력', status: '초안', common: true,
+    fields: [
+      { id: 'kind', label: '종류', type: '상태', required: true, rule: '코멘트 · 상태 변경 · 시스템' },
+      { id: 'author', label: '작성자', type: '사람', required: true, rule: '시스템 이벤트는 "시스템"' },
+      { id: 'body', label: '내용', type: '텍스트', required: true, rule: '500자 · 줄바꿈 유지' },
+      { id: 'at', label: '시각', type: '일시', required: true, rule: '오늘은 "HH:mm", 그 외 "MM-DD HH:mm"' },
+      { id: 'target', label: '대상', type: '코드', required: true, rule: '어느 엔티티의 어느 건인지' },
+    ],
+    states: [
+      { key: 'posted', label: '등록', actions: [{ label: '수정', role: '요청자' }, { label: '삭제', role: '요청자' }], after: '' },
+      { key: 'edited', label: '수정됨', actions: [], after: '"수정됨" 표시', from: 'posted' },
+    ],
+    displayRules: ['최근순 · 상태 변경은 한 줄 요약, 코멘트는 말풍선', '내 코멘트만 수정 · 삭제 가능'],
+    history: [{ version: 'v0.4', note: COMMON_NOTE, date: '2026-12-16' }],
+    component: { name: 'RecordCard' }, skills: [], policies: [], review: { origin: 'agent' },
+  },
+  {
+    id: 'ENT-CODE', name: '코드값', status: '초안', common: true,
+    fields: [
+      { id: 'group', label: '코드 그룹', type: '코드', required: true, rule: '상품 · 부서 · 사유 등' },
+      { id: 'code', label: '코드', type: '코드', required: true, rule: '화면 비노출 · 라벨만' },
+      { id: 'label', label: '라벨', type: '텍스트', required: true, rule: '존댓말 톤 · 내부 약어 금지' },
+      { id: 'order', label: '순서', type: '숫자', required: false, rule: '없으면 가나다순' },
+      { id: 'active', label: '사용 여부', type: '상태', required: true, rule: '미사용은 선택지에서 숨김' },
+    ],
+    states: [
+      { key: 'inUse', label: '사용', actions: [{ label: '중지', role: '재무팀' }], after: '' },
+      { key: 'retired', label: '미사용', actions: [], after: '기존 데이터엔 라벨 유지', from: 'inUse' },
+    ],
+    displayRules: ['화면엔 라벨만, 코드는 절대 노출하지 않음', '선택지가 7개 넘으면 검색 가능한 선택기'],
+    history: [{ version: 'v0.4', note: COMMON_NOTE, date: '2026-12-16' }],
+    component: { name: 'FilterBar' }, skills: [], policies: [], review: { origin: 'agent' },
+  },
+];
+entities.push(...commonEntities);
 
 export const policies: Policy[] = [
   {
@@ -469,3 +743,16 @@ export const customerAssets = [
   { name: '브랜드 가이드', use: '디자인 토큰', status: '수신' },
   { name: 'API 목록', use: '스킬이 쓸 수 있는 도구 범위', status: '대기' },
 ];
+
+/* ───── 시드의 검토 상태: 합의된 것은 확정(초록), 나머지는 사람 작성(파랑) ───── */
+const CONFIRMED: Review = { origin: 'human', confirmedBy: '기획 PL 이민호', confirmedAt: '2026-12-11' };
+for (const s of scenarios) s.review = s.status === '합의됨' ? CONFIRMED : { origin: 'human' };
+for (const e of entities) if (!e.review) e.review = e.id === 'ENT-APPROVAL' ? CONFIRMED : { origin: 'human' };
+for (const s of screens) s.review = s.status === 'done' ? CONFIRMED : { origin: 'human' };
+// 결재함은 에이전트가 이미 써서 확정까지 끝난 화면 예시. 나머지는 "AI로 화면 만들기"로 만든다.
+screens[0].a2ui = {
+  messages: buildInboxMessages({ surfaceId: 'screen-SCR-APV-001', role: '승인권자', items: SAMPLE_APPROVALS }),
+  by: '에이전트', at: '2026-12-11',
+  basis: ['엔티티 결재 · 항목 7개 · 표시 규칙 3개', '스킬 approval-status-summary · 절차 4단계', '정책 POL-APPROVAL-001 · 재무 검토 기준', '권한 승인권자 · 승인 · 반려 · 대리 지정'],
+};
+for (const s of skills) s.review = s.evalCount > 0 ? CONFIRMED : { origin: 'human' };

@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { TaskPlanSide, Workspace } from '../../components/Layout';
-import { Button, PageDetail, PageHead, StatusTag } from '../../components/ui';
+import { Button, Field, PageDetail, PageHead, StatusTag } from '../../components/ui';
 import { EvalRunner } from '../../components/EvalRunner';
 import { useProject } from '../../store/ProjectContext';
 import { PREVIEW_CASES } from '../../a2ui/messages';
 
 export default function EvalPage() {
-  const { evals, scenarios, runEvals } = useProject();
+  const { evals, scenarios, runEvals, updateEval, setPreviewCase, identity } = useProject();
   const [params] = useSearchParams();
   const filter = params.get('scenario');
   const visible = filter ? evals.filter((e) => e.scenarioId === filter) : evals;
@@ -18,28 +18,29 @@ export default function EvalPage() {
     const c = params.get('case');
     return c && runnable.has(c) ? c : null;
   });
+  useEffect(() => { if (openId) setPreviewCase(openId); }, [openId, setPreviewCase]);
 
   return (
     <Workspace side={<TaskPlanSide />}>
       <PageHead
         title="평가 시나리오"
-        meta={filter ? scenarios.find((s) => s.id === filter)?.title : `${evals.length}개`}
+        meta={`${filter ? scenarios.find((s) => s.id === filter)?.title : `${evals.length}개`} · ${identity.user} 관점 · ${identity.locale}`}
         actions={<><Button>+ 시나리오</Button><Button variant="primary" onClick={() => runEvals(visible.map((e) => e.id))}>전체 자동 실행</Button></>}
       />
-      <table className="table">
-        <thead><tr><th>ID</th><th>시나리오</th><th>발화</th><th>조건</th><th>기대 화면</th><th>결과</th><th></th></tr></thead>
+      <div className="table-scroll"><table className="table">
+        <thead><tr><th className="fit">ID</th><th className="fit">시나리오</th><th>발화</th><th>조건</th><th>기대 화면</th><th className="fit">결과</th><th className="fit"></th></tr></thead>
         <tbody>
           {visible.map((e) => (
             <tr key={e.id} className={e.id === openId ? 'selected' : undefined}>
-              <td className="mono">{e.id}</td>
-              <td>{scenarios.find((s) => s.id === e.scenarioId)?.title}</td>
-              <td>{e.utterance}</td>
-              <td>{e.condition}</td>
-              <td>{e.expect}</td>
-              <td><StatusTag status={e.result} /></td>
-              <td style={{ textAlign: 'right' }}>
+              <td className="mono fit">{e.id}</td>
+              <td className="fit">{scenarios.find((s) => s.id === e.scenarioId)?.title}</td>
+              <td><Field value={e.utterance} onChange={(v) => updateEval(e.id, (x) => ({ ...x, utterance: v }))} /></td>
+              <td><Field value={e.condition} onChange={(v) => updateEval(e.id, (x) => ({ ...x, condition: v }))} /></td>
+              <td><Field value={e.expect} onChange={(v) => updateEval(e.id, (x) => ({ ...x, expect: v }))} /></td>
+              <td className="fit"><StatusTag status={e.result} /></td>
+              <td className="fit" style={{ textAlign: 'right' }}>
                 {runnable.has(e.id) ? (
-                  <Button size="sm" variant={e.id === openId ? 'primary' : undefined} onClick={() => setOpenId(e.id === openId ? null : e.id)}>{e.id === openId ? '실행 중' : '실행'}</Button>
+                  <Button size="sm" view variant={e.id === openId ? 'primary' : undefined} onClick={() => setOpenId(e.id === openId ? null : e.id)}>{e.id === openId ? '실행 중' : '실행'}</Button>
                 ) : (
                   <span className="legend">스킬 연결 후</span>
                 )}
@@ -47,7 +48,7 @@ export default function EvalPage() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
 
       {openId && (
         <div style={{ marginTop: 24 }}>

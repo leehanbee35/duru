@@ -1,4 +1,10 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { clearPersisted, loadPersisted, savePersisted } from './persist';
+import { cascadeEntities, cascadePermissions, cascadeScenarios, cascadeScreens } from '../data/cascade';
+import { draftDomain, draftIdentity, fillPermissions } from '../agent/draftFromBase';
+import { composeScreen } from '../agent/composeScreen';
+import { reviewDot } from '../data/project';
+import type React from 'react';
 import {
   entities as seedEntities,
   scenarios as seedScenarios,
@@ -7,9 +13,13 @@ import {
   screens as seedScreens,
   flows as seedFlows,
   evalCases as seedEvals,
-  permissions,
+  permissions as seedPermissions,
+  designTokens as seedTokens,
+  designPatterns as seedPatterns,
+  designComponents as seedComponents,
   customerAssets,
   project,
+  identity as seedIdentity,
   type Entity,
   type Scenario,
   type Skill,
@@ -17,11 +27,32 @@ import {
   type Screen,
   type Flow,
   type EvalCase,
+  type PermissionRow,
+  type DesignTokens,
+  type DesignComponent,
+  type Identity,
 } from '../data/project';
+
+/** 마지막으로 "변경 저장"한 원본. 미리보기 · 평가는 이것만 본다. */
+export interface Snapshot {
+  scenarios: Scenario[]; entities: Entity[]; policies: Policy[]; skills: Skill[]; screens: Screen[]; flows: Flow[];
+  evals: EvalCase[]; permissions: PermissionRow[]; tokens: DesignTokens; patterns: string[]; components: DesignComponent[]; identity: Identity;
+}
+
+export type ReviewKind = 'scenario' | 'entity' | 'screen' | 'skill' | 'policy';
+export interface PendingDraft { kind: ReviewKind; kindLabel: string; id: string; title: string; to: string }
+
+/** "변경 저장" 한 번이 한 줄. 어떤 자산이 바뀌었는지 기록한다. */
+export interface HistoryEntry { version: string; at: string; changed: string[]; by?: string }
 
 interface ProjectState {
   version: string;
   dirty: boolean;
+  saved: Snapshot;
+  history: HistoryEntry[];
+  /** 우측 미리보기가 보여줄 평가 케이스. 왼쪽에서 시나리오 · 스킬 · 화면을 고르면 정해진다. */
+  previewCaseId: string | null;
+  setPreviewCase: (id: string | null) => void;
   scenarios: Scenario[];
   entities: Entity[];
   policies: Policy[];
@@ -29,11 +60,39 @@ interface ProjectState {
   screens: Screen[];
   flows: Flow[];
   evals: EvalCase[];
-  permissions: typeof permissions;
+  permissions: PermissionRow[];
+  tokens: DesignTokens;
+  patterns: string[];
+  components: DesignComponent[];
   customerAssets: typeof customerAssets;
   projectName: string;
+  identity: Identity;
+  /** 베이스(아이덴티티)를 고칠 수 있는가. PM만. */
+  canEditBase: boolean;
+  updateIdentity: (fn: (i: Identity) => Identity) => void;
+  /** 지금 이 솔루션을 보는 사람의 권한 */
+  viewerRole: ViewerRole;
+  setViewerRole: (r: ViewerRole) => void;
   /** 처리된 AI 제안 id → 결과 */
   resolved: Record<string, '추가' | '무시'>;
+  /** 브라우저에 저장된 작업을 지우고 초기 데이터로 돌아간다 */
+  resetProject: () => void;
+  /** 저장 안 한 변경을 전부 버리고 마지막 확정본으로 되돌린다 */
+  discardChanges: () => void;
+  /** 검토 상태: 항목 확정(초록). 확정자는 현재 권한. */
+  confirmItem: (kind: ReviewKind, id: string) => void;
+  /** 에이전트 초안인데 아직 확정 안 된 항목. 헤더 알림 · 왼쪽 메뉴 점의 근거. */
+  pendingDrafts: PendingDraft[];
+  /** 에이전트가 초안을 쓰는 중(시뮬레이션) */
+  agentBusy: boolean;
+  /** 에이전트가 화면 JSON을 (다시) 쓴다. 결과는 에이전트 초안(노란 점)으로 들어오고 저장 안 된 변경이 된다. */
+  composeScreens: (ids: string[]) => void;
+  /** 베이스 항목 하나 확정: 그 항목에 확정자 · 날짜를 찍고 에이전트 초안 표시를 거둔 뒤 바로 저장한다 */
+  confirmBase: (key: keyof Identity) => void;
+  /** AI 컨텍스트를 읽고 베이스 표를 에이전트가 쓴다(PM) */
+  draftBase: () => void;
+  /** 베이스에 새로 들어온 업무 영역의 엔티티 · 시나리오 · 화면 초안을 에이전트가 쓴다 */
+  draftDomains: (domains: string[]) => void;
   save: () => void;
   addUtterance: (scenarioId: string, text: string) => void;
   addEntityState: (entityId: string, key: string, label: string, after: string) => void;
@@ -42,8 +101,45 @@ interface ProjectState {
   resolveSuggestion: (id: string, result: '추가' | '무시') => void;
   runEvals: (ids: string[]) => void;
   setEvalResult: (id: string, result: EvalCase['result']) => void;
+  /** 범용 수정: 항목 하나를 함수로 바꾼다. 모두 dirty 처리. */
+  updateEntity: (id: string, fn: (e: Entity) => Entity) => void;
+  updatePolicy: (id: string, fn: (p: Policy) => Policy) => void;
+  updateSkill: (id: string, fn: (s: Skill) => Skill) => void;
+  updateScenario: (id: string, fn: (s: Scenario) => Scenario) => void;
+  updateScreen: (id: string, fn: (s: Screen) => Screen) => void;
+  updateFlow: (id: string, fn: (f: Flow) => Flow) => void;
+  updateEval: (id: string, fn: (e: EvalCase) => EvalCase) => void;
+  setPermissions: (fn: (rows: PermissionRow[]) => PermissionRow[]) => void;
+  updateToken: (group: keyof DesignTokens, index: number, value: string) => void;
+  setTokens: (fn: (t: DesignTokens) => DesignTokens) => void;
+  updateComponent: (id: string, fn: (c: DesignComponent) => DesignComponent) => void;
+  setComponents: (fn: (list: DesignComponent[]) => DesignComponent[]) => void;
+  setPatterns: (fn: (p: string[]) => string[]) => void;
   markDirty: () => void;
 }
+
+export type ViewerRole = '기획 PL' | '디자인 PL' | '기획자' | '디자이너' | '검증자' | '고객';
+export const VIEWER_ROLES: ViewerRole[] = ['기획 PL', '디자인 PL', '기획자', '디자이너', '검증자', '고객'];
+/** 베이스를 고칠 수 있는 권한: 기획 PL · 디자인 PL */
+export const BASE_EDITORS: ViewerRole[] = ['기획 PL', '디자인 PL'];
+/** 탭별 수정 권한. 기획 탭은 기획 쪽, 디자인 탭은 디자인 쪽, 빌드는 두 PL. 검증자는 평가 시나리오만, 고객은 전부 읽기 전용. */
+export type EditTab = '기획' | '디자인' | '빌드';
+export const TAB_EDITORS: Record<EditTab, ViewerRole[]> = { 기획: ['기획 PL', '기획자'], 디자인: ['디자인 PL', '디자이너'], 빌드: ['기획 PL', '디자인 PL'] };
+export function tabOfPath(pathname: string): EditTab | null {
+  if (pathname.startsWith('/design')) return '디자인';
+  if (pathname.startsWith('/publish') || pathname.startsWith('/package')) return '빌드';
+  if (pathname.startsWith('/plan') || pathname.startsWith('/page')) return '기획';
+  return null;
+}
+export function canEditPath(role: ViewerRole, pathname: string): boolean {
+  const tab = tabOfPath(pathname);
+  if (!tab) return true;
+  if (role === '검증자') return pathname.startsWith('/plan/evals');
+  return TAB_EDITORS[tab].includes(role);
+}
+/** 테스트용 사용자. 나중에 로그인 아이디로 바뀐다. */
+export const VIEWER_USERS: Record<ViewerRole, string> = { '기획 PL': '이민호', '디자인 PL': '정우진', 기획자: '김미정', 디자이너: '박서연', 검증자: '최준영', 고객: '고객' };
+export const viewerLabel = (r: ViewerRole) => (r === '고객' ? '고객' : `${r} · ${VIEWER_USERS[r]}`);
 
 const Ctx = createContext<ProjectState | null>(null);
 
@@ -53,23 +149,182 @@ function bump(version: string) {
 }
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const [version, setVersion] = useState(project.version);
-  const [dirty, setDirty] = useState(false);
-  const [scenarios, setScenarios] = useState(seedScenarios);
-  const [entities, setEntities] = useState(seedEntities);
-  const [policies, setPolicies] = useState(seedPolicies);
-  const [skills, setSkills] = useState(seedSkills);
-  const [screens] = useState(seedScreens);
-  const [flows] = useState(seedFlows);
-  const [evals, setEvals] = useState(seedEvals);
-  const [resolved, setResolved] = useState<Record<string, '추가' | '무시'>>({});
+  // 브라우저 저장소에 남은 작업이 있으면 거기서 시작한다(서버가 생기기 전까지의 임시 보관).
+  const persisted = useMemo(() => loadPersisted<Snapshot>(), []);
+  const init = persisted?.live;
+  const [version, setVersion] = useState(persisted?.version ?? project.version);
+  const [dirty, setDirty] = useState(persisted?.dirty ?? false);
+  const [viewerRole, setViewerRoleState] = useState<ViewerRole>('기획자');
+  const viewerRoleRef = useRef(viewerRole);
+  viewerRoleRef.current = viewerRole;
+  const [scenarios, setScenarios] = useState(init?.scenarios ?? seedScenarios);
+  const [entities, setEntities] = useState(init?.entities ?? seedEntities);
+  const [policies, setPolicies] = useState(init?.policies ?? seedPolicies);
+  const [skills, setSkills] = useState(init?.skills ?? seedSkills);
+  const [screens, setScreens] = useState(init?.screens ?? seedScreens);
+  const [flows, setFlows] = useState(init?.flows ?? seedFlows);
+  const [permissions, setPermissionsState] = useState(init?.permissions ?? seedPermissions);
+  const [tokens, setTokensState] = useState(init?.tokens ?? seedTokens);
+  const [patterns, setPatternsState] = useState(init?.patterns ?? seedPatterns);
+  const [components, setComponentsState] = useState(init?.components ?? seedComponents);
+  const [identity, setIdentity] = useState<Identity>(init?.identity ?? seedIdentity);
+  const [evals, setEvals] = useState(init?.evals ?? seedEvals);
+  const [resolved, setResolved] = useState<Record<string, '추가' | '무시'>>(persisted?.resolved ?? {});
 
   const markDirty = useCallback(() => setDirty(true), []);
 
-  const save = useCallback(() => {
-    setVersion((v) => (dirty ? bump(v) : v));
+  const live = useMemo<Snapshot>(
+    () => ({ scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, identity }),
+    [scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, identity],
+  );
+  const [saved, setSaved] = useState<Snapshot>(persisted?.saved ?? live);
+  const [history, setHistory] = useState<HistoryEntry[]>(persisted?.history ?? [{ version: project.version, at: '2026-12-11', changed: ['초기 원본'] }]);
+
+  /* 되돌려서 원본과 같아지면 저장할 게 없다. */
+  useEffect(() => {
+    if (dirty && JSON.stringify(live) === JSON.stringify(saved)) setDirty(false);
+  }, [dirty, live, saved]);
+
+  /* 바뀔 때마다 브라우저 저장소에 쓴다(300ms 모아서). */
+  useEffect(() => {
+    const t = setTimeout(() => savePersisted<Snapshot>({ version, dirty, live, saved, history, resolved }), 300);
+    return () => clearTimeout(t);
+  }, [version, dirty, live, saved, history, resolved]);
+
+  const resetProject = useCallback(() => {
+    clearPersisted();
+    window.location.reload();
+  }, []);
+
+  const discardChanges = useCallback(() => {
+    const b = savedRef.current;
+    setScenarios(b.scenarios); setEntities(b.entities); setPolicies(b.policies); setSkills(b.skills); setScreens(b.screens);
+    setFlows(b.flows); setEvals(b.evals); setPermissionsState(b.permissions); setTokensState(b.tokens); setPatternsState(b.patterns);
+    setComponentsState(b.components); setIdentity(b.identity); identityRef.current = b.identity;
     setDirty(false);
-  }, [dirty]);
+  }, []);
+
+  /* ── 검토 상태 ── */
+  const confirmItem = useCallback((kind: ReviewKind, id: string) => {
+    const stamp = { confirmedBy: `${viewerRoleRef.current} ${VIEWER_USERS[viewerRoleRef.current]}`, confirmedAt: new Date().toISOString().slice(0, 10) };
+    const mark = <T extends { id: string; review?: { origin: 'agent' | 'human' } }>(list: T[]) => list.map((x) => (x.id === id ? { ...x, review: { origin: x.review?.origin ?? 'human', ...stamp } } : x));
+    if (kind === 'scenario') setScenarios(mark);
+    if (kind === 'entity') setEntities(mark);
+    if (kind === 'screen') setScreens(mark);
+    if (kind === 'skill') setSkills(mark);
+    if (kind === 'policy') setPolicies(mark);
+    setDirty(true);
+  }, []);
+
+  const pendingDrafts = useMemo<PendingDraft[]>(() => [
+    ...scenarios.filter((x) => reviewDot(x.review) === 'agent').map((x) => ({ kind: 'scenario' as const, kindLabel: '시나리오', id: x.id, title: x.title, to: `/plan/scenarios?select=${x.id}` })),
+    ...entities.filter((x) => reviewDot(x.review) === 'agent').map((x) => ({ kind: 'entity' as const, kindLabel: '엔티티', id: x.id, title: x.name, to: `/plan/entities/${x.id}` })),
+    ...screens.filter((x) => reviewDot(x.review) === 'agent').map((x) => ({ kind: 'screen' as const, kindLabel: '화면', id: x.id, title: x.title, to: `/page/screens/${x.id}` })),
+    ...skills.filter((x) => reviewDot(x.review) === 'agent').map((x) => ({ kind: 'skill' as const, kindLabel: '스킬', id: x.id, title: x.id, to: `/plan/skills/${x.id}` })),
+    ...policies.filter((x) => reviewDot(x.review) === 'agent').map((x) => ({ kind: 'policy' as const, kindLabel: '정책', id: x.id, title: x.title, to: `/plan/policies/${x.id}` })),
+  ], [scenarios, entities, screens, skills, policies]);
+
+  /* ── 에이전트 초안 작성(시뮬레이션: 1.2초 뒤 템플릿 초안이 들어온다) ── */
+  const [agentBusy, setAgentBusy] = useState(false);
+  const draftBase = useCallback(() => {
+    setAgentBusy(true);
+    setTimeout(() => {
+      const { next } = draftIdentity(identityRef.current);
+      updateIdentity(() => next);
+      setAgentBusy(false);
+    }, 1200);
+  }, []);
+  /** 에이전트 초안이 들어온 직후 한 번: 초안을 원본에 바로 넣고(저장 안 된 변경으로 남기지 않음) 이력을 남긴다 */
+  const autoCommitRef = useRef<string | null>(null);
+  const draftDomains = useCallback((domains: string[], opts?: { auto?: string }) => {
+    setAgentBusy(true);
+    setTimeout(() => {
+      if (opts?.auto) autoCommitRef.current = opts.auto;
+      const drafts = domains.map((d) => draftDomain(d, identityRef.current, versionRef.current));
+      setEntities((list) => {
+        let out = list;
+        for (const { entity } of drafts) out = out.some((e) => e.id === entity.id) ? out.map((e) => (e.id === entity.id ? entity : e)) : [...out, entity];
+        return out;
+      });
+      setScenarios((list) => {
+        // 빈 자리표시자(발화 0 · 에이전트)는 치우고 초안으로 바꾼다
+        let out = list.filter((s) => !(domains.includes(s.domain) && s.utterances.length === 0 && s.review?.origin === 'agent' && !s.review.confirmedAt));
+        for (const { scenarios: sc } of drafts) for (const x of sc) if (!out.some((s) => s.id === x.id)) out = [...out, x];
+        return out;
+      });
+      setScreens((list) => {
+        let out = list.filter((s) => !(domains.includes(s.menu) && s.sections.length === 0 && s.review?.origin === 'agent' && !s.review.confirmedAt));
+        for (const { screens: sc } of drafts) for (const x of sc) if (!out.some((s) => s.id === x.id)) out = [...out, x];
+        return out;
+      });
+      setPolicies((list) => { let out = list; for (const { policies: ps } of drafts) for (const x of ps) if (!out.some((p) => p.id === x.id)) out = [...out, x]; return out; });
+      setSkills((list) => { let out = list; for (const { skills: ks } of drafts) for (const x of ks) if (!out.some((k) => k.id === x.id)) out = [...out, x]; return out; });
+      setEvals((list) => { let out = list; for (const { evals: es } of drafts) for (const x of es) if (!out.some((e) => e.id === x.id)) out = [...out, x]; return out; });
+      setPermissionsState((rows) => fillPermissions(rows, identityRef.current.domains));
+      if (!opts?.auto) setDirty(true);
+      setAgentBusy(false);
+    }, 1200);
+  }, []);
+  const composeScreens = useCallback((ids: string[]) => {
+    setAgentBusy(true);
+    setTimeout(() => {
+      setScreens((list) => list.map((sc) => (ids.includes(sc.id) ? { ...sc, a2ui: composeScreen(sc, { entities, skills, scenarios, policies }), status: sc.status === 'none' ? 'wip' as const : sc.status, review: { origin: 'agent' as const } } : sc)));
+      setDirty(true);
+      setAgentBusy(false);
+    }, 1200);
+  }, [entities, skills, scenarios, policies]);
+  useEffect(() => {
+    const note = autoCommitRef.current;
+    if (!note) return;
+    autoCommitRef.current = null;
+    setSaved(live);
+    setDirty(false);
+    setHistory((h) => [{ version: versionRef.current, at: new Date().toISOString().slice(0, 16).replace('T', ' '), changed: [note], by: '에이전트' }, ...h]);
+  }, [live]);
+  const [previewCaseId, setPreviewCase] = useState<string | null>(null);
+
+  /** 변경 저장: 지금 편집 중인 값을 원본으로 확정한다. 미리보기와 평가는 이 시점에 바뀐다. */
+  const save = useCallback(() => {
+    if (!dirty) return;
+    const LABEL: Record<keyof Snapshot, string> = { scenarios: '시나리오', entities: '엔티티', policies: '정책 카드', skills: '업무 스킬', screens: '화면 정의', flows: '유저 플로우', evals: '평가 시나리오', permissions: '권한', tokens: '토큰', patterns: '공통 패턴', components: '컴포넌트', identity: '베이스' };
+    const changed = (Object.keys(LABEL) as (keyof Snapshot)[]).filter((k) => JSON.stringify(live[k]) !== JSON.stringify(saved[k])).map((k) => LABEL[k]);
+    const next = bump(version);
+    setHistory((h) => [{ version: next, at: new Date().toISOString().slice(0, 16).replace('T', ' '), changed: changed.length ? changed : ['변경 없음'], by: `${viewerRoleRef.current} ${VIEWER_USERS[viewerRoleRef.current]}` }, ...h]);
+    const clean: Snapshot = live.identity.agentDraft ? { ...live, identity: { ...live.identity, agentDraft: undefined } } : live;
+    if (clean !== live) { setIdentity(clean.identity); identityRef.current = clean.identity; }
+    setSaved(clean);
+    setVersion(next);
+    setDirty(false);
+    /* 베이스가 바뀌었으면 에이전트가 영향 범위의 초안을 자동으로 쓴다 */
+    const addedDomains = clean.identity.domains.filter((d) => !saved.identity.domains.includes(d));
+    const addedRoles = clean.identity.roles.filter((r) => !saved.identity.roles.includes(r));
+    if (addedDomains.length || addedRoles.length) {
+      const note = [addedDomains.length ? `영역 ${addedDomains.join(' · ')} 초안` : '', addedRoles.length ? `역할 ${addedRoles.join(' · ')} 권한` : ''].filter(Boolean).join(' · ');
+      draftDomains(addedDomains, { auto: `에이전트 초안 · ${note}` });
+    }
+  }, [dirty, live, saved, version, draftDomains]);
+
+  const confirmPendingRef = useRef(false);
+  const confirmBase = useCallback((key: keyof Identity) => {
+    const cur = identityRef.current;
+    const at = new Date().toISOString().slice(0, 10);
+    const by = `${viewerRoleRef.current} ${VIEWER_USERS[viewerRoleRef.current]}`;
+    const fields = (cur.agentDraft?.fields ?? []).filter((k) => k !== key);
+    const stamped: Identity = {
+      ...cur, fixedAt: at, fixedBy: by,
+      fieldReview: { ...cur.fieldReview, [key]: { origin: 'human', confirmedBy: by, confirmedAt: at } },
+      agentDraft: cur.agentDraft && fields.length ? { ...cur.agentDraft, fields } : undefined,
+    };
+    identityRef.current = stamped;
+    setIdentity(stamped);
+    setDirty(true);
+    confirmPendingRef.current = true;
+  }, []);
+  useEffect(() => {
+    if (!confirmPendingRef.current || !dirty) return;
+    confirmPendingRef.current = false;
+    save();
+  }, [dirty, live, save]);
 
   const addUtterance = useCallback((scenarioId: string, text: string) => {
     setScenarios((list) => list.map((s) => (s.id === scenarioId ? { ...s, utterances: [...s.utterances, text] } : s)));
@@ -105,26 +360,85 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setEvals((list) => list.map((e) => (e.id === id ? { ...e, result } : e)));
   }, []);
 
+  function byId<T extends { id: string }>(set: React.Dispatch<React.SetStateAction<T[]>>) {
+    return (id: string, fn: (x: T) => T) => { set((list) => list.map((x) => (x.id === id ? fn(x) : x))); setDirty(true); };
+  }
+  const updateEntity = useCallback(byId<Entity>(setEntities), []);
+  const updatePolicy = useCallback(byId<Policy>(setPolicies), []);
+  const updateSkill = useCallback(byId<Skill>(setSkills), []);
+  const updateScenario = useCallback(byId<Scenario>(setScenarios), []);
+  const updateScreen = useCallback(byId<Screen>(setScreens), []);
+  const updateFlow = useCallback(byId<Flow>(setFlows), []);
+  const updateEval = useCallback(byId<EvalCase>(setEvals), []);
+  const setPermissions = useCallback((fn: (rows: PermissionRow[]) => PermissionRow[]) => { setPermissionsState(fn); setDirty(true); }, []);
+  const updateToken = useCallback((group: keyof DesignTokens, index: number, value: string) => {
+    setTokensState((t) => ({ ...t, [group]: t[group].map((tk, i) => (i === index ? { ...tk, value } : tk)) }));
+    setDirty(true);
+  }, []);
+  /** 베이스 수정. 업무 영역 · 역할이 바뀌면 엔티티 · 시나리오 · 화면 · 권한이 따라 바뀐다(cascade.ts). */
+  const identityRef = useRef(identity);
+  identityRef.current = identity;
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  const versionRef = useRef(version);
+  versionRef.current = version;
+  const updateIdentity = useCallback((fn: (i: Identity) => Identity) => {
+    const prev = identityRef.current;
+    const next = fn(prev);
+    identityRef.current = next;
+    setIdentity(next);
+    setEntities((list) => cascadeEntities(list, prev, next, versionRef.current));
+    setScenarios((list) => cascadeScenarios(list, prev, next));
+    setScreens((list) => cascadeScreens(list, prev, next));
+    setPermissionsState((list) => cascadePermissions(list, prev, next));
+    setDirty(true);
+  }, []);
+  const canEditBase = BASE_EDITORS.includes(viewerRole);
+
+  /** PL이 베이스를 고치다 저장 없이 권한을 넘기면 그 변경은 버린다. 베이스가 만든 초안(영역 · 역할)도 같이 걷는다. */
+  const setViewerRole = useCallback((r: ViewerRole) => {
+    const leavingPm = BASE_EDITORS.includes(viewerRoleRef.current) && !BASE_EDITORS.includes(r);
+    setViewerRoleState(r);
+    if (!leavingPm) return;
+    const cur = identityRef.current;
+    const base = savedRef.current.identity;
+    if (JSON.stringify(cur) === JSON.stringify(base)) return;
+    const addedDomains = cur.domains.filter((d) => !base.domains.includes(d));
+    const addedRoles = cur.roles.filter((x) => !base.roles.includes(x));
+    const unconfirmedAgent = (x: { review?: { origin: 'agent' | 'human'; confirmedAt?: string } }) => x.review?.origin === 'agent' && !x.review.confirmedAt;
+    setEntities((list) => list.filter((e) => !(addedDomains.includes(e.name) && unconfirmedAgent(e))).map((e) => (e.status === '베이스 제외' && base.domains.includes(e.name) ? { ...e, status: '초안' } : e)));
+    setScenarios((list) => list.filter((x) => !(addedDomains.includes(x.domain) && unconfirmedAgent(x))));
+    setScreens((list) => list.filter((x) => !(addedDomains.includes(x.menu) && unconfirmedAgent(x))));
+    setPermissionsState((list) => list.filter((p) => !(addedRoles.includes(p.role) && !p.view && !p.act && !p.approve)));
+    identityRef.current = base;
+    setIdentity(base);
+  }, []);
+  const setTokens = useCallback((fn: (t: DesignTokens) => DesignTokens) => { setTokensState(fn); setDirty(true); }, []);
+  const updateComponent = useCallback(byId<DesignComponent>(setComponentsState), []);
+  const setComponents = useCallback((fn: (list: DesignComponent[]) => DesignComponent[]) => { setComponentsState(fn); setDirty(true); }, []);
+  const setPatterns = useCallback((fn: (p: string[]) => string[]) => { setPatternsState(fn); setDirty(true); }, []);
+
   const runEvals = useCallback((ids: string[]) => {
     setEvals((list) =>
       list.map((e) => {
         if (!ids.includes(e.id)) return e;
         // 데모: 빈 상태 처리(EV-05)는 스킬에 빈 상태 단계가 없으면 실패로 본다.
-        const skill = skills.find((s) => s.scenarioId === e.scenarioId);
+        const skill = saved.skills.find((s) => s.scenarioId === e.scenarioId);
         const hasEmptyStep = skill?.steps.some((st) => st.text.includes('0건') || st.text.includes('빈 상태'));
         const result: EvalCase['result'] = e.id === 'EV-05' && !hasEmptyStep ? '실패' : '통과';
         return { ...e, result };
       }),
     );
-  }, [skills]);
+  }, [saved]);
 
   const value = useMemo<ProjectState>(
     () => ({
-      version, dirty, scenarios, entities, policies, skills, screens, flows, evals, permissions, customerAssets,
-      projectName: project.name, resolved,
+      version, dirty, saved, history, previewCaseId, setPreviewCase, scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, customerAssets,
+      projectName: identity.name ?? project.name, identity, canEditBase, updateIdentity, viewerRole, setViewerRole, resolved, resetProject, discardChanges, confirmItem, pendingDrafts, agentBusy, composeScreens, confirmBase, draftDomains, draftBase,
       save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty,
+      updateEntity, updatePolicy, updateSkill, updateScenario, updateScreen, updateFlow, updateEval, setPermissions, updateToken, setTokens, updateComponent, setComponents, setPatterns,
     }),
-    [version, dirty, scenarios, entities, policies, skills, screens, flows, evals, resolved, save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty],
+    [version, dirty, saved, history, previewCaseId, viewerRole, identity, canEditBase, updateIdentity, setViewerRole, resetProject, discardChanges, confirmItem, pendingDrafts, agentBusy, composeScreens, confirmBase, draftDomains, draftBase, scenarios, entities, policies, skills, screens, flows, evals, permissions, tokens, patterns, components, resolved, save, addUtterance, addEntityState, addSkillStep, updatePolicyApply, resolveSuggestion, runEvals, setEvalResult, markDirty, updateEntity, updatePolicy, updateSkill, updateScenario, updateScreen, updateFlow, updateEval, setPermissions, updateToken, setTokens, updateComponent, setComponents, setPatterns],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

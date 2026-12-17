@@ -12,16 +12,16 @@ export default function QaPage() {
     >
       <PageHead title="검수 시나리오" meta={`${rows.length}개`} actions={<><Button>+ 시나리오</Button><Button variant="primary">검수 실행</Button></>} />
       <table className="table">
-        <thead><tr><th>ID</th><th>플로우</th><th>경로</th><th>조건</th><th>기대 화면</th><th>결과</th></tr></thead>
+        <thead><tr><th className="fit">ID</th><th className="fit">플로우</th><th>경로</th><th>조건</th><th>기대 화면</th><th className="fit">결과</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td className="mono">{r.id}</td>
-              <td><Link to={`/page/flows/${r.flow.id}`}>{r.flow.title}</Link></td>
+              <td className="mono fit">{r.id}</td>
+              <td className="fit"><Link to={`/page/flows/${r.flow.id}`}>{r.flow.title}</Link></td>
               <td>{r.path}</td>
               <td>{r.condition}</td>
               <td>{r.expect}</td>
-              <td>{r.result}</td>
+              <td className="fit">{r.result}</td>
             </tr>
           ))}
         </tbody>

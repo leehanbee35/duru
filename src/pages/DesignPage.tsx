@@ -1,147 +1,337 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../components/Layout';
-import { AiPanel, Button, InfoBox, PageDetail, PageHead, Pill, SectionHead, Tabs, Tag } from '../components/ui';
+import { AiPanel, Button, Field, FieldSelect, InfoBox, ListEditor, PageDetail, PageHead, SectionHead, SourceModal, Tabs, Tag, TagsField } from '../components/ui';
+import { ComponentSample } from '../components/ComponentSample';
 import { useProject } from '../store/ProjectContext';
 import { DOMAIN_COMPONENTS } from '../a2ui/catalog';
+import type { ComponentCategory, DesignComponent, DesignToken, DesignTokens } from '../data/project';
 
-const TOKENS = {
-  color: [
-    ['color.primary', '--gray-900', '#111113'], ['color.surface', '--gray-0', '#ffffff'], ['color.surface.muted', '--gray-100', '#f0f0f2'],
-    ['color.border', '--gray-200', '#e4e4e7'], ['color.text.muted', '--gray-500', '#71717a'], ['color.warn', '--amber-500', '#d97706'],
-    ['color.danger', '--red-500', '#dc2626'], ['color.info', '--blue-500', '#2563eb'], ['color.ok', '--green-600', '#16a34a'],
-  ],
-  space: [['space.1', '4px'], ['space.2', '8px'], ['space.3', '12px'], ['space.4', '16px'], ['space.5', '20px'], ['space.6', '24px'], ['space.8', '32px']],
-  radius: [['radius.s', '6px'], ['radius.m', '10px'], ['radius.l', '14px'], ['radius.pill', '999px']],
-  type: [['text.xs', '12px'], ['text.s', '13px'], ['text.m', '15px'], ['text.l', '17px'], ['text.xl', '22px'], ['text.2xl', '30px']],
-};
-
+const TABS = ['베이스', '토큰', '컴포넌트', '업무 공통 패턴'];
+const CATEGORIES: ComponentCategory[] = ['기본 요소', '업무 공통 패턴', '도메인 컴포넌트'];
+const BASIC_KEYS = new Set(['Text', 'Image', 'Icon', 'Video', 'AudioPlayer', 'Row', 'Column', 'List', 'Card', 'Tabs', 'Modal', 'Divider', 'Button', 'TextField', 'CheckBox', 'ChoicePicker', 'Slider', 'DateTimeInput']);
 const DESIGN_RULES = ['화면을 그리지 않는다. 토큰과 컴포넌트 명세만 작성한다', '기본 요소는 A2UI 기본 카탈로그를 그대로 쓰고 토큰으로만 덮어쓴다', '도메인 컴포넌트의 Variant는 엔티티 상태와 1:1로 맞춘다', '피그마는 원본이 아니라 미리보기. 원본은 공통 원본 저장소'];
-const PRIMITIVES = ['Button (default · primary · borderless)', 'TextField', 'CheckBox', 'ChoicePicker (chips)', 'Card', 'Divider', 'Tabs', 'Modal', 'List', 'Row · Column'];
-const PATTERNS = ['요약 숫자 영역 (MetricCard ×n)', '필터 한 줄 (FilterBar)', '목록 + 카드 반복', '빈 상태 (EmptyState)', '확인 패널 (ConfirmPanel)', '정책 안내 (Notice)', '권한 없음 · 오류 (공통)'];
 
 export default function DesignPage() {
-  const [params] = useSearchParams();
-  const { entities } = useProject();
-  const [tab, setTab] = useState(params.get('component') ? '도메인 컴포넌트' : '베이스');
-  const focus = params.get('component');
+  const [params, setParams] = useSearchParams();
+  const { entities, tokens, setTokens, patterns, setPatterns, identity, components, updateComponent, setComponents, skills, screens } = useProject();
+  const tab = TABS.includes(params.get('tab') ?? '') ? (params.get('tab') as string) : params.get('component') ? '컴포넌트' : '베이스';
+  const setTab = (t: string) => setParams((p) => { p.set('tab', t); return p; });
+  const focusKey = params.get('component');
+  const selectedId = params.get('cmp') ?? components.find((c) => c.key === focusKey)?.id ?? components[0]?.id;
+  const selected = components.find((c) => c.id === selectedId) ?? components[0];
+  const select = (id: string) => setParams((p) => { p.set('tab', '컴포넌트'); p.set('cmp', id); p.delete('component'); return p; });
 
-  const components = [
-    { name: 'ApprovalCard', entity: 'ENT-APPROVAL', variants: ['대기', '승인', '반려', ...(entities.find((e) => e.id === 'ENT-APPROVAL')?.states.some((s) => s.key === 'hold') ? ['보류'] : [])], props: ['title', 'amount', 'requester', 'dueDate', 'status', 'dueSoon', 'needsFinanceReview', 'canDecide', 'canWithdraw'], mismatch: "엔티티 상태 '회수'가 Variant에 없음", figma: '동기화됨 · 12-10' },
-    { name: 'MetricCard', entity: 'ENT-APPROVAL', variants: ['기본', '강조'], props: ['label', 'value', 'unit', 'emphasis'], figma: '동기화됨 · 12-10' },
-    { name: 'FilterBar', entity: '공통', variants: ['단일 선택'], props: ['label', 'options', 'value', 'action'], figma: '동기화됨 · 12-08' },
-    { name: 'EmptyState', entity: '공통', variants: ['기본'], props: ['title', 'description'], figma: '초안' },
-    { name: 'ConfirmPanel', entity: '공통', variants: ['기본'], props: ['title', 'description', 'confirmLabel', 'onConfirm', 'onCancel'], figma: '초안' },
-    { name: 'Notice', entity: '공통', variants: ['warn', 'info', 'ok'], props: ['text', 'tone'], figma: '초안' },
-    { name: 'CustomerSummaryCard', entity: 'ENT-CUSTOMER', variants: ['정상', '휴면'], props: ['name', 'customerNo', 'contractCount', 'lastContact'], figma: '피그마 초안 대기' },
-    { name: 'ContractCard', entity: 'ENT-CONTRACT', variants: ['유지', '실효', '해지'], props: ['contractNo', 'product', 'premium', 'expiry'], figma: '피그마 초안 대기' },
-  ];
-  const inCatalog = new Set(DOMAIN_COMPONENTS.map((c) => c.name));
+  const allTokens = useMemo(() => (Object.keys(tokens) as (keyof DesignTokens)[]).flatMap((g) => tokens[g]), [tokens]);
+  const inCatalog = (key: string) => (DOMAIN_COMPONENTS.some((c) => c.name === key) ? '도메인 등록' : BASIC_KEYS.has(key) ? '기본 카탈로그' : '대기');
+
+  /* 엔티티 상태 ↔ 도메인 컴포넌트 Variant 불일치 */
+  const mismatches = components.flatMap((c) => {
+    const ent = entities.find((e) => e.id === c.entity);
+    if (!ent) return [];
+    const missing = ent.states.map((s) => s.label).filter((l) => !c.variants.includes(l));
+    return missing.length ? [{ component: c, entity: ent, missing }] : [];
+  });
+
+  const addComponent = () => {
+    const n = components.length + 1;
+    const id = `CMP-${String(900 + n).padStart(3, '0')}`;
+    setComponents((list) => [...list, { id, name: '새 컴포넌트', key: `NewComponent${n}`, category: '기본 요소', variants: ['기본'], states: ['기본'], props: [], tokens: [], uses: [], a11y: [], figma: '초안' }]);
+    select(id);
+  };
 
   return (
     <Workspace
-      side={
-        <NavGroup
-          title="디자인 시스템"
-          items={[
-            { to: '/design?tab=베이스', label: '베이스' },
-            { to: '/design?tab=토큰', label: '토큰' },
-            { to: '/design?tab=기본 요소', label: '기본 요소' },
-            { to: '/design?tab=업무 공통 패턴', label: '업무 공통 패턴' },
-            { to: '/design?tab=도메인 컴포넌트', label: '도메인 컴포넌트' },
-          ].map((it) => ({ ...it, to: it.to, label: <span onClick={() => setTab(it.label as string)}>{it.label}</span> }))}
-        />
-      }
+      side={<NavGroup items={TABS.map((t) => ({ to: `/design?tab=${t}`, label: t, active: tab === t, onClick: () => setTab(t) }))} />}
     >
-      <PageHead title="디자인 워크스페이스" meta="토큰 → 기본 요소 → 업무 공통 패턴 → 도메인 컴포넌트" actions={<><Button>브랜드 가이드에서 추출</Button><Button variant="primary">변경 저장</Button></>} />
-      <Tabs items={['베이스', '토큰', '기본 요소', '업무 공통 패턴', '도메인 컴포넌트']} value={tab} onChange={setTab} />
+      <PageHead title="디자인 워크스페이스" meta="토큰 → 컴포넌트 → 업무 공통 패턴" actions={<Button>브랜드 가이드에서 추출</Button>} />
+      <Tabs items={TABS} value={tab} onChange={setTab} />
 
       {tab === '베이스' && (
         <>
+          <SectionHead title="디자인이 따르는 바탕" action={<Link to="/plan/base" className="btn">기획 · 베이스 보기</Link>} />
           <div className="panel-grid c3" style={{ marginBottom: 24 }}>
             <InfoBox k="브랜드 가이드" v="고객 자료 · 수신 (12-08)" />
-            <InfoBox k="피그마 파일" v="[고객사] Design System · Variables 연결됨" />
-            <InfoBox k="기준 렌더러" v="A2UI v1.0 · @a2ui/react" />
-          </div>
-          <div className="panel-grid c3" style={{ marginBottom: 24 }}>
             <InfoBox k="서체" v="Pretendard (본문 · 제목) · 모노: ui-monospace" />
-            <InfoBox k="기준 해상도" v="데스크톱 1440 · 모바일 390" />
-            <InfoBox k="토큰 형식" v="W3C DTCG → CSS 변수 · Figma Variables" />
+            <InfoBox k="채널 · 기준 해상도" v={`${identity.channel} · 1440 / 390`} />
+            <InfoBox k="언어 · 지역" v={identity.locale} />
           </div>
-          <SectionHead title="디자인 원칙" />
           <div className="panel">
             {DESIGN_RULES.map((r, i) => <div key={r} className="step"><span className="n">{i + 1}</span><span className="t">{r}</span></div>)}
-            <p className="hint">여기서 정한 바탕 위에 토큰 → 기본 요소 → 공통 패턴 → 도메인 컴포넌트 순서로 쌓아요.</p>
+            <p className="hint">베이스가 정한 산업 · 사용자 · 채널 위에서 토큰 → 컴포넌트 → 공통 패턴 순서로 쌓아요.</p>
           </div>
         </>
       )}
 
-      {tab === '토큰' && (
-        <>
-          <SectionHead title="색상" action={<Tag>W3C DTCG 형식으로 내보내기</Tag>} />
-          <div className="token-grid">
-            {TOKENS.color.map(([n, v, hex]) => (
-              <div key={n} className="token"><div className="swatch" style={{ background: hex }} /><div className="n">{n}</div><div className="v">{v} · {hex}</div></div>
+      {tab === '토큰' && <TokenTab tokens={tokens} setTokens={setTokens} />}
+
+      {tab === '컴포넌트' && selected && (
+        <div className="comp-layout">
+          <div className="comp-list">
+            <div className="comp-list-head"><strong>컴포넌트 전체 ({components.length})</strong><Button size="sm" onClick={addComponent}>+ 추가</Button></div>
+            {CATEGORIES.map((cat) => (
+              <div key={cat} className="comp-group">
+                <div className="legend">{cat}</div>
+                {components.filter((c) => c.category === cat).map((c) => (
+                  <button key={c.id} type="button" className={`comp-row${c.id === selected.id ? ' active' : ''}`} onClick={() => select(c.id)}>
+                    <span>{c.name}</span><span className="mono">{c.id}</span>
+                  </button>
+                ))}
+              </div>
             ))}
           </div>
-          <SectionHead title="간격" />
-          <div className="token-grid">{TOKENS.space.map(([n, v]) => <div key={n} className="token"><div className="n">{n}</div><div className="v">{v}</div></div>)}</div>
-          <SectionHead title="라운드" />
-          <div className="token-grid">{TOKENS.radius.map(([n, v]) => <div key={n} className="token"><div className="n">{n}</div><div className="v">{v}</div></div>)}</div>
-          <SectionHead title="타이포" />
-          <div className="token-grid">{TOKENS.type.map(([n, v]) => <div key={n} className="token"><div className="n">{n}</div><div className="v">{v} · Pretendard</div></div>)}</div>
-        </>
-      )}
 
-      {tab === '기본 요소' && (
-        <>
-          <SectionHead title="기본 요소 · A2UI 기본 카탈로그" />
-          <div className="panel">
-            <div className="chip-row">{PRIMITIVES.map((p) => <Pill key={p}>{p}</Pill>)}</div>
-            <p className="hint">기본 요소는 A2UI 기본 카탈로그(v1.0)를 그대로 쓰고, 토큰만 CSS 변수로 덮어씁니다. 따로 그리지 않아요.</p>
-          </div>
-        </>
+          <ComponentStage key={selected.id} c={selected} onChange={(fn) => updateComponent(selected.id, fn)} catalog={inCatalog(selected.key)} />
+
+          <ComponentProps
+            c={selected}
+            onChange={(fn) => updateComponent(selected.id, fn)}
+            onRemove={() => { setComponents((list) => list.filter((x) => x.id !== selected.id)); setParams((p) => { p.delete('cmp'); return p; }); }}
+            allTokens={allTokens}
+            components={components}
+            skills={skills}
+            screens={screens}
+            patterns={patterns}
+            catalog={inCatalog(selected.key)}
+          />
+        </div>
       )}
 
       {tab === '업무 공통 패턴' && (
         <>
-          <SectionHead title="업무 공통 패턴" action={<Button>+ 패턴</Button>} />
+          <SectionHead title="업무 공통 패턴" />
           <div className="panel">
-            {PATTERNS.map((p, i) => <div key={p} className="step"><span className="n">{i + 1}</span><span className="t">{p}</span></div>)}
+            <ListEditor numbered items={patterns} onChange={(items) => setPatterns(() => items)} add="패턴 추가" placeholder="예: 목록 + 카드 반복" />
             <p className="hint">패턴은 "어떤 컴포넌트를 어떤 순서로"의 규칙이에요. 스킬의 화면 조립 단계가 이 패턴 이름을 참조합니다.</p>
           </div>
         </>
       )}
 
-      {tab === '도메인 컴포넌트' && (
-        <>
-          <SectionHead title="도메인 컴포넌트" action={<Button>피그마 초안 → 코드 · 카탈로그 초안</Button>} />
-          <table className="table">
-            <thead><tr><th>컴포넌트</th><th>엔티티</th><th>Variant</th><th>프로퍼티</th><th>피그마</th><th>카탈로그</th></tr></thead>
-            <tbody>
-              {components.map((c) => (
-                <tr key={c.name} style={{ background: focus === c.name ? 'var(--gray-50)' : undefined }}>
-                  <td style={{ fontWeight: 700 }}>{c.name}{c.mismatch && <div><Tag tone="warn">불일치</Tag> <span className="legend">{c.mismatch}</span></div>}</td>
-                  <td>{c.entity}</td>
-                  <td>{c.variants.join(' · ')}</td>
-                  <td className="mono" style={{ fontSize: 12 }}>{c.props.join(', ')}</td>
-                  <td>{c.figma}</td>
-                  <td>{inCatalog.has(c.name) ? <Tag tone="ok">등록됨</Tag> : <Tag>대기</Tag>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
       <PageDetail>
-        <AiPanel eyebrow="불일치 경고 · 엔티티 ↔ 컴포넌트" message="엔티티 '결재'의 상태 '회수'가 ApprovalCard Variant에 없어요. 피그마에 Variant를 추가하고 코드 컴포넌트를 다시 생성할까요?" primary="Variant 추가" secondary="나중에" onPrimary={() => undefined} onSecondary={() => undefined} link={{ to: '/plan/entities/ENT-APPROVAL', label: '엔티티 "결재" 열기' }} />
+        {mismatches.length > 0 ? (
+          <AiPanel
+            eyebrow="불일치 경고 · 엔티티 ↔ 컴포넌트"
+            message={`엔티티 '${mismatches[0].entity.name}'의 상태 '${mismatches[0].missing.join(', ')}'이(가) ${mismatches[0].component.name}(${mismatches[0].component.key}) 변형에 없어요. 변형에 추가할까요?`}
+            primary="변형에 추가"
+            secondary="나중에"
+            onPrimary={() => updateComponent(mismatches[0].component.id, (c) => ({ ...c, variants: [...c.variants, ...mismatches[0].missing] }))}
+            onSecondary={() => undefined}
+            link={{ to: `/plan/entities/${mismatches[0].entity.id}`, label: `엔티티 "${mismatches[0].entity.name}" 열기` }}
+          />
+        ) : (
+          <><h4>엔티티 ↔ 컴포넌트</h4><div className="legend">도메인 컴포넌트의 변형이 엔티티 상태와 모두 맞아요.</div></>
+        )}
         <h4>피그마 동기화</h4>
         <div className="kv-row"><span>토큰 → Variables</span><span className="v strong">동기화됨</span></div>
-        <div className="kv-row"><span>컴포넌트 → Figma</span><span className="v">2건 대기</span></div>
-        <div style={{ marginTop: 8 }}><Button>피그마와 동기화</Button></div>
+        <div className="kv-row"><span>컴포넌트 → Figma</span><span className="v">{components.filter((c) => c.figma.includes('대기') || c.figma === '초안').length}건 대기</span></div>
         <h4>A2UI 카탈로그</h4>
-        <div className="legend">도메인 컴포넌트 {DOMAIN_COMPONENTS.length}개가 카탈로그에 등록돼 있어요. 에이전트는 이 이름만 써서 화면을 조립합니다. <Link to="/package">자산 패키지에서 보기 →</Link></div>
+        <div className="legend">도메인 컴포넌트 {DOMAIN_COMPONENTS.length}개가 카탈로그에 등록돼 있어요. 에이전트는 이 이름만 써서 화면을 조립합니다. <Link to="/publish?tab=컴포넌트">빌드에서 코드 보기 →</Link></div>
       </PageDetail>
     </Workspace>
+  );
+}
+
+/* ───── 토큰 탭 ───── */
+function TokenTab({ tokens, setTokens }: { tokens: DesignTokens; setTokens: (fn: (t: DesignTokens) => DesignTokens) => void }) {
+  const patch = (group: keyof DesignTokens, i: number, p: Partial<DesignToken>) => setTokens((t) => ({ ...t, [group]: t[group].map((tk, j) => (j === i ? { ...tk, ...p } : tk)) }));
+  const remove = (group: keyof DesignTokens, i: number) => setTokens((t) => ({ ...t, [group]: t[group].filter((_, j) => j !== i) }));
+  const add = (group: keyof DesignTokens, prefix: string, value: string) => setTokens((t) => ({ ...t, [group]: [...t[group], { name: `${prefix}.${t[group].length + 1}`, value, label: '' }] }));
+  const px = (v: string) => Math.min(240, Math.max(4, Number(v.replace(/[^0-9.]/g, '')) || 0) * 3);
+
+  // 색상은 두 열로 나눠 보여준다.
+  const half = Math.ceil(tokens.color.length / 2);
+  const colorRows = Array.from({ length: half }, (_, r) => [tokens.color[r], tokens.color[r + half]] as const);
+
+  return (
+    <>
+      <div className="legend" style={{ marginBottom: 8 }}>AI 추출 디자인 시스템 토큰 · 값을 고치면 저장 시점에 미리보기에 반영돼요</div>
+      <SectionHead title={`Color (${tokens.color.length})`} action={<Button size="sm" onClick={() => add('color', 'color.new', '#999999')}>+ 색</Button>} />
+      <table className="table token-table">
+        <thead><tr><th className="fit">색</th><th className="fit">값</th><th>이름</th><th className="fit"></th><th className="fit">색</th><th className="fit">값</th><th>이름</th><th className="fit"></th></tr></thead>
+        <tbody>
+          {colorRows.map(([a, b], r) => (
+            <tr key={r}>
+              {[a, b].map((t, k) => {
+                const i = r + k * half;
+                return t ? (
+                  <ColorCells key={t.name} t={t} onValue={(v) => patch('color', i, { value: v })} onLabel={(v) => patch('color', i, { label: v })} onRemove={() => remove('color', i)} />
+                ) : <td key={`e${k}`} colSpan={4} />;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <SectionHead title={`Typography (${tokens.type.length})`} action={<Button size="sm" onClick={() => add('type', 'type.new', '15px / Regular(400) / Line-height 22px')}>+ 타이포</Button>} />
+      <table className="table token-table">
+        <tbody>
+          {tokens.type.map((t, i) => (
+            <tr key={t.name}>
+              <td style={{ width: '45%' }}><Field value={t.label ?? ''} onChange={(v) => patch('type', i, { label: v })} placeholder="이름 (예: Page Title (H1))" /></td>
+              <td><Field mono value={t.value} onChange={(v) => patch('type', i, { value: v })} placeholder="20px / Bold(700) / Line-height 28px" /></td>
+              <td className="fit"><button type="button" className="row-del" aria-label="삭제" onClick={() => remove('type', i)}>×</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <SectionHead title={`Spacing (${tokens.space.length})`} action={<Button size="sm" onClick={() => add('space', 'space.new', '16px')}>+ 간격</Button>} />
+      <table className="table token-table">
+        <tbody>
+          {tokens.space.map((t, i) => (
+            <tr key={t.name}>
+              <td style={{ width: '45%' }}><div className="token-bar-row"><span className="token-bar" style={{ width: px(t.value) }} /><Field mono width={90} value={t.value} onChange={(v) => patch('space', i, { value: v })} /></div></td>
+              <td><Field value={t.label ?? ''} onChange={(v) => patch('space', i, { label: v })} placeholder="이름 (예: Page-pad-x)" /></td>
+              <td className="fit"><button type="button" className="row-del" aria-label="삭제" onClick={() => remove('space', i)}>×</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <SectionHead title={`Radius (${tokens.radius.length})`} action={<Button size="sm" onClick={() => add('radius', 'radius.new', '8px')}>+ 라운드</Button>} />
+      <table className="table token-table">
+        <tbody>
+          {tokens.radius.map((t, i) => (
+            <tr key={t.name}>
+              <td style={{ width: '45%' }}><div className="token-bar-row"><span className="token-radius" style={{ borderRadius: t.value }} /><Field mono width={90} value={t.value} onChange={(v) => patch('radius', i, { value: v })} /></div></td>
+              <td><Field value={t.label ?? ''} onChange={(v) => patch('radius', i, { label: v })} placeholder="이름 (예: R-xs)" /></td>
+              <td className="fit"><button type="button" className="row-del" aria-label="삭제" onClick={() => remove('radius', i)}>×</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function ColorCells({ t, onValue, onLabel, onRemove }: { t: DesignToken; onValue: (v: string) => void; onLabel: (v: string) => void; onRemove: () => void }) {
+  return (
+    <>
+      <td className="fit"><span className="token-swatch" style={{ background: t.value }} /></td>
+      <td className="fit"><Field mono value={t.value} onChange={onValue} /></td>
+      <td><Field value={t.label ?? ''} onChange={onLabel} placeholder="이름" title={t.name} /></td>
+      <td className="fit"><button type="button" className="row-del" aria-label="삭제" onClick={onRemove}>×</button></td>
+    </>
+  );
+}
+
+/* ───── 컴포넌트 가운데: 변형 × 상태 격자, 상태별 미리보기, 키보드 검수 ───── */
+function ComponentStage({ c, onChange, catalog }: { c: DesignComponent; onChange: (fn: (c: DesignComponent) => DesignComponent) => void; catalog: string }) {
+  const [state, setState] = useState(c.states[0] ?? '기본');
+  const [variant, setVariant] = useState(c.variants[0] ?? '기본');
+  const curState = c.states.includes(state) ? state : c.states[0] ?? '기본';
+  const curVariant = c.variants.includes(variant) ? variant : c.variants[0] ?? '기본';
+  const gridStates = c.states.slice(0, 3);
+
+  return (
+    <div className="comp-stage">
+      <div className="comp-stage-head">
+        <strong>{c.name}</strong> <span className="mono legend">{c.id}</span> <span className="mono legend">· {c.key}</span>
+        <Tag tone={catalog === '대기' ? undefined : 'ok'}>{catalog}</Tag>
+      </div>
+
+      <div className="comp-matrix" style={{ gridTemplateColumns: `80px repeat(${gridStates.length}, 1fr)` }}>
+        <div />
+        {gridStates.map((s) => <div key={s} className="legend center">{s}</div>)}
+        {c.variants.map((v) => (
+          <ComponentMatrixRow key={v} name={c.key} variant={v} states={gridStates} wide={c.category !== '기본 요소'} />
+        ))}
+      </div>
+
+      <div className="panel comp-preview">
+        <h3>상태별 미리보기</h3>
+        {c.variants.length > 1 && (
+          <div className="chip-row" style={{ marginBottom: 8 }}>
+            <span className="lbl">변형</span>{c.variants.map((v) => <button key={v} type="button" className={`chip${v === curVariant ? ' active' : ''}`} onClick={() => setVariant(v)}>{v}</button>)}
+          </div>
+        )}
+        <div className="state-tabs">
+          {c.states.map((s) => <button key={s} type="button" className={s === curState ? 'active' : ''} onClick={() => setState(s)}>{s}</button>)}
+        </div>
+        <div className="comp-canvas big"><ComponentSample name={c.key} variant={curVariant} state={curState} /></div>
+
+        <h3 style={{ marginTop: 20 }}>키보드 검수</h3>
+        <ListEditor items={c.a11y} onChange={(items) => onChange((x) => ({ ...x, a11y: items }))} add="검수 항목" placeholder="예: Tab으로 포커스 이동 · Space로 선택 전환" />
+      </div>
+    </div>
+  );
+}
+
+function ComponentMatrixRow({ name, variant, states, wide }: { name: string; variant: string; states: string[]; wide: boolean }) {
+  return (
+    <>
+      <div className="legend">{variant}</div>
+      {states.map((s) => <div key={s} className={`comp-canvas${wide ? ' wide' : ''}`}><ComponentSample name={name} variant={variant} state={s} /></div>)}
+    </>
+  );
+}
+
+/* ───── 컴포넌트 우측: 속성, 쓰는 토큰 · 컴포넌트, 쓰이는 곳 ───── */
+function ComponentProps({ c, onChange, onRemove, allTokens, components, skills, screens, patterns, catalog }: {
+  c: DesignComponent; onChange: (fn: (c: DesignComponent) => DesignComponent) => void; onRemove: () => void;
+  allTokens: DesignToken[]; components: DesignComponent[]; skills: { id: string; steps: { text: string; tagValue?: string }[] }[];
+  screens: { id: string; title: string; sections: { component: string }[] }[]; patterns: string[]; catalog: string;
+}) {
+  const [showCode, setShowCode] = useState(false);
+  const usedBySkills = skills.filter((s) => s.steps.some((st) => (st.tagValue ?? '').includes(c.key) || st.text.includes(c.key) || st.text.includes(c.name)));
+  const usedByScreens = screens.filter((s) => s.sections.some((sec) => sec.component.includes(c.key)));
+  const usedByPatterns = patterns.filter((p) => p.includes(c.key));
+  const usedByComponents = components.filter((x) => x.uses.includes(c.key));
+  const tokenOf = (name: string) => allTokens.find((t) => t.name === name);
+  const addableTokens = allTokens.filter((t) => !c.tokens.includes(t.name));
+  const addableComponents = components.filter((x) => x.key !== c.key && !c.uses.includes(x.key));
+
+  return (
+    <div className="comp-props">
+      <div className="comp-props-head"><strong>속성</strong><div className="chip-row"><Button size="sm" view onClick={() => setShowCode(true)}>코드 보기</Button><Button size="sm" onClick={onRemove}>삭제</Button></div></div>
+      <label>이름<Field value={c.name} onChange={(v) => onChange((x) => ({ ...x, name: v }))} /></label>
+      <label>ID<span className="field mono readonly">{c.id}</span></label>
+      <label>코드명<Field mono value={c.key} onChange={(v) => onChange((x) => ({ ...x, key: v }))} /></label>
+      <label>분류<FieldSelect value={c.category} options={CATEGORIES} onChange={(v) => onChange((x) => ({ ...x, category: v }))} /></label>
+      <label>엔티티<Field value={c.entity ?? ''} onChange={(v) => onChange((x) => ({ ...x, entity: v || undefined }))} placeholder="ENT-… 또는 공통" /></label>
+      <label>피그마<Field value={c.figma} onChange={(v) => onChange((x) => ({ ...x, figma: v }))} /></label>
+
+      <table className="table compact"><thead><tr><th>이름</th><th>값</th></tr></thead>
+        <tbody>
+          <tr><td className="fit">변형</td><td><TagsField items={c.variants} onChange={(items) => onChange((x) => ({ ...x, variants: items }))} placeholder="변형 추가" /></td></tr>
+          <tr><td className="fit">상태</td><td><TagsField items={c.states} onChange={(items) => onChange((x) => ({ ...x, states: items }))} placeholder="상태 추가" /></td></tr>
+          <tr><td className="fit">프로퍼티</td><td><TagsField items={c.props} onChange={(items) => onChange((x) => ({ ...x, props: items }))} placeholder="prop 추가" /></td></tr>
+        </tbody>
+      </table>
+
+      <div className="comp-sub-head"><strong>쓰는 토큰</strong>
+        {addableTokens.length > 0 && <select className="field select sm" value="" onChange={(e) => e.target.value && onChange((x) => ({ ...x, tokens: [...x.tokens, e.target.value] }))}><option value="">+ 추가</option>{addableTokens.map((t) => <option key={t.name} value={t.name}>{t.label || t.name}</option>)}</select>}
+      </div>
+      <table className="table compact"><tbody>
+        {c.tokens.map((name) => { const t = tokenOf(name); return (
+          <tr key={name}><td>{t?.label || name}</td><td className="right">{t?.name.startsWith('color') && <span className="token-swatch sm" style={{ background: t.value }} />}<span className="mono">{t?.value ?? '—'}</span><button type="button" className="row-del" aria-label="삭제" onClick={() => onChange((x) => ({ ...x, tokens: x.tokens.filter((n) => n !== name) }))}>×</button></td></tr>
+        ); })}
+        {c.tokens.length === 0 && <tr><td colSpan={2} className="legend">없음</td></tr>}
+      </tbody></table>
+
+      <div className="comp-sub-head"><strong>쓰는 컴포넌트</strong>
+        {addableComponents.length > 0 && <select className="field select sm" value="" onChange={(e) => e.target.value && onChange((x) => ({ ...x, uses: [...x.uses, e.target.value] }))}><option value="">+ 추가</option>{addableComponents.map((x) => <option key={x.key} value={x.key}>{x.name} {x.id}</option>)}</select>}
+      </div>
+      <table className="table compact"><tbody>
+        {c.uses.map((key) => { const x = components.find((y) => y.key === key); return (
+          <tr key={key}><td>{x ? <Link to={`/design?tab=컴포넌트&cmp=${x.id}`}>{x.name} <span className="mono legend">{x.id}</span></Link> : <span className="mono">{key}</span>}</td><td className="right"><button type="button" className="row-del" aria-label="삭제" onClick={() => onChange((y) => ({ ...y, uses: y.uses.filter((n) => n !== key) }))}>×</button></td></tr>
+        ); })}
+        {c.uses.length === 0 && <tr><td colSpan={2} className="legend">없음</td></tr>}
+      </tbody></table>
+
+      <div className="comp-sub-head"><strong>쓰이는 곳</strong><span className="legend">스킬 · 화면에서 자동 집계</span></div>
+      <table className="table compact"><tbody>
+        <tr><td>업무 스킬</td><td className="num">{usedBySkills.length}</td><td>{usedBySkills.map((s) => <Link key={s.id} to={`/plan/skills/${s.id}`} className="mono">{s.id}</Link>)}{usedBySkills.length === 0 && <span className="legend">—</span>}</td></tr>
+        <tr><td>화면</td><td className="num">{usedByScreens.length}</td><td>{usedByScreens.map((s) => <Link key={s.id} to={`/page/screens/${s.id}`}>{s.title}</Link>)}{usedByScreens.length === 0 && <span className="legend">—</span>}</td></tr>
+        <tr><td>공통 패턴</td><td className="num">{usedByPatterns.length}</td><td>{usedByPatterns.join(', ') || <span className="legend">—</span>}</td></tr>
+        <tr><td>컴포넌트</td><td className="num">{usedByComponents.length}</td><td>{usedByComponents.map((x) => <Link key={x.id} to={`/design?tab=컴포넌트&cmp=${x.id}`}>{x.name}</Link>)}{usedByComponents.length === 0 && <span className="legend">—</span>}</td></tr>
+      </tbody></table>
+      {usedBySkills.length === 0 && usedByScreens.length === 0 && <div className="legend">아직 어떤 스킬 · 화면도 이 컴포넌트를 쓰지 않아요. 스킬 절차 단계의 값이나 화면 영역 구성에 코드명 <span className="mono">{c.key}</span>을 쓰면 여기에 집계돼요.</div>}
+
+      <SourceModal title={`코드 · ${c.name} (${c.key})`} open={showCode} onClose={() => setShowCode(false)} sources={[
+        { label: '컴포넌트 명세 (JSON)', text: JSON.stringify({ ...c, catalog, usedBy: { skills: usedBySkills.map((s) => s.id), screens: usedByScreens.map((s) => s.id) } }, null, 2) },
+        { label: 'A2UI 사용 예', text: JSON.stringify({ component: c.key, id: `${c.key.toLowerCase()}-1`, props: Object.fromEntries(c.props.map((p) => [p, `<${p}>`])) }, null, 2) },
+      ]} />
+    </div>
   );
 }

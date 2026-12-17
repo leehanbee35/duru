@@ -13,7 +13,8 @@ interface LogEntry { dir: 'in' | 'out'; name: string; payload: unknown; t: numbe
  * 발화 → 화면 생성 → 사람이 기대 화면과 비교해 판정 → 카드 버튼으로 에이전트 왕복 확인.
  */
 export function EvalRunner({ caseId, onClose }: { caseId: string; onClose?: () => void }) {
-  const { evals, skills, policies, setEvalResult } = useProject();
+  const { evals, saved, dirty, setEvalResult } = useProject();
+  const { skills, policies } = saved; // 평가는 저장된 원본 기준
   const current = PREVIEW_CASES.find((c) => c.id === caseId) ?? PREVIEW_CASES[0];
   const evalCase = evals.find((e) => e.id === current.id);
   const [runKey, setRunKey] = useState(0);
@@ -77,13 +78,14 @@ export function EvalRunner({ caseId, onClose }: { caseId: string; onClose?: () =
 
   return (
     <div className="eval-runner">
+      {dirty && <div className="live-dirty" style={{ marginBottom: 12 }}><span>저장 안 된 변경이 있어요. 평가는 마지막 저장본으로 실행돼요.</span></div>}
       <div className="preview-toolbar">
         <strong>{current.id}</strong>
         <span className="utt">{current.utterance}</span>
         {(['승인권자', '요청자'] as const).map((r) => <Chip key={r} active={current.role === r}>{r}</Chip>)}
         <span className="legend">조건: {current.label}</span>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-          <Button size="sm" onClick={() => setShowSource(true)}>A2UI 메시지</Button>
+          <Button size="sm" view onClick={() => setShowSource(true)}>A2UI 메시지</Button>
           <Button size="sm" onClick={rerun}>다시 실행</Button>
           {onClose && <Button size="sm" onClick={onClose}>닫기</Button>}
         </span>

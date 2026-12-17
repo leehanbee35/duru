@@ -1,36 +1,34 @@
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { NavGroup, Workspace } from '../../components/Layout';
-import { AiPanel, Button, LinkList, PageDetail, PageHead, SectionHead, SourceModal } from '../../components/ui';
+import { TaskPlanSide, Workspace } from '../../components/Layout';
+import { AiPanel, Button, ConfirmControl, Field, FieldArea, FieldSelect, ItemStrip, LinkList, PageDetail, PageHead, SectionHead, SourceModal, StatusDot } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
+import type { Policy } from '../../data/project';
 import { policyMarkdown } from '../../a2ui/source';
 
 export default function PolicyPage() {
   const { id } = useParams();
-  const { policies, updatePolicyApply, save, dirty } = useProject();
+  const { policies, updatePolicyApply, updatePolicy, confirmItem } = useProject();
   const [showSource, setShowSource] = useState(false);
 
   if (!id) return <Navigate to={`/plan/policies/${policies[0].id}`} replace />;
   const policy = policies.find((p) => p.id === id);
   if (!policy) return <Navigate to="/plan/policies" replace />;
 
+  const patch = (fn: (p: Policy) => Policy) => updatePolicy(policy.id, fn);
+  const setRow = (i: number, key: 'amount' | 'budget' | 'result', v: string) => patch((p) => ({ ...p, decisionTable: p.decisionTable.map((r, j) => (j === i ? { ...r, [key]: v } : r)) }));
+
   return (
     <Workspace
-      side={
-        <NavGroup
-          title="정책 카드 · 결재"
-          items={policies.map((p) => ({ to: `/plan/policies/${p.id}`, label: p.title, subLabel: p.id }))}
-          add="정책 카드"
-        />
-      }
+      side={<TaskPlanSide />}
     >
+      <ItemStrip title="정책 카드" items={policies.map((p) => ({ to: `/plan/policies/${p.id}`, label: <><StatusDot review={p.review} /> {p.title}</>, sub: p.id }))} add="정책 카드" />
       <PageHead
-        eyebrow={`${policy.id} · ${policy.version} · 소유: ${policy.owner}`}
-        title={policy.title}
+        eyebrow={<span className="edit-row" style={{ marginBottom: 0 }}><span className="fixed">{policy.id} · {policy.version} · 소유:</span><Field size="sm" width={120} value={policy.owner} onChange={(v) => patch((p) => ({ ...p, owner: v }))} /></span>}
+        title={<><Field size="title" value={policy.title} onChange={(v) => patch((p) => ({ ...p, title: v }))} /> <ConfirmControl review={policy.review} onConfirm={() => confirmItem('policy', policy.id)} /></>}
         actions={
           <>
-            <Button onClick={() => setShowSource(true)}>AI용 원본 보기</Button>
-            <Button variant="primary" onClick={save} disabled={!dirty}>변경 저장</Button>
+            <Button view onClick={() => setShowSource(true)}>AI용 원본 보기</Button>
           </>
         }
       />
@@ -38,17 +36,17 @@ export default function PolicyPage() {
       <div className="panel">
         <h3>조건</h3>
         <div className="inline-form" style={{ marginBottom: 24 }}>
-          <span>{policy.condition.subject}</span>
-          <span className="select">{policy.condition.field} ▾</span>
+          <Field width={90} value={policy.condition.subject} onChange={(v) => patch((p) => ({ ...p, condition: { ...p.condition, subject: v } }))} />
+          <FieldSelect value={policy.condition.field} options={['금액', '요청자', '마감일', '예산 코드', '결재선', '상태']} onChange={(v) => patch((p) => ({ ...p, condition: { ...p.condition, field: v } }))} />
           <span>이</span>
-          <span className="select">{policy.condition.op} ▾</span>
-          <input className="textbox" style={{ width: 180 }} defaultValue={policy.condition.value} readOnly />
+          <FieldSelect value={policy.condition.op} options={['초과', '이상', '이하', '미만', '이내', '같음', '포함', '부재']} onChange={(v) => patch((p) => ({ ...p, condition: { ...p.condition, op: v } }))} />
+          <Field width={180} value={policy.condition.value} onChange={(v) => patch((p) => ({ ...p, condition: { ...p.condition, value: v } }))} />
           <span>일 때</span>
         </div>
         <h3>행동</h3>
-        <textarea className="textbox" defaultValue={policy.action} rows={1} readOnly style={{ marginBottom: 24 }} />
+        <div style={{ marginBottom: 24 }}><FieldArea value={policy.action} rows={2} onChange={(v) => patch((p) => ({ ...p, action: v }))} /></div>
         <h3>예외</h3>
-        <textarea className="textbox" defaultValue={policy.exception} rows={1} readOnly />
+        <FieldArea value={policy.exception} rows={2} onChange={(v) => patch((p) => ({ ...p, exception: v }))} />
       </div>
 
       <div className="panel">
@@ -69,13 +67,17 @@ export default function PolicyPage() {
         <tbody>
           {policy.decisionTable.map((r, i) => (
             <tr key={i}>
-              <td>{r.amount}</td>
-              <td>{r.budget}</td>
-              <td style={{ fontWeight: r.strong ? 700 : 400 }}>{r.result}</td>
+              <td><Field value={r.amount} onChange={(v) => setRow(i, 'amount', v)} /></td>
+              <td><Field value={r.budget} onChange={(v) => setRow(i, 'budget', v)} /></td>
+              <td style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <Field value={r.result} onChange={(v) => setRow(i, 'result', v)} />
+                <button type="button" className="row-del" aria-label="삭제" onClick={() => patch((p) => ({ ...p, decisionTable: p.decisionTable.filter((_, j) => j !== i) }))}>×</button>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+      <div style={{ marginTop: 8 }}><button type="button" className="strip-add" onClick={() => patch((p) => ({ ...p, decisionTable: [...p.decisionTable, { amount: '', budget: '', result: '' }] }))}>+ 행 추가</button></div>
 
       <SourceModal title={`AI용 원본 · ${policy.id}`} open={showSource} onClose={() => setShowSource(false)} sources={[{ label: 'Markdown', text: policyMarkdown(policy) }]} />
       <PageDetail>

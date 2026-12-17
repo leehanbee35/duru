@@ -2,7 +2,7 @@
  * 도메인 A2UI 카탈로그.
  *
  * 기본 카탈로그(Column, Row, Text, Button …)에 이 프로젝트의 도메인 컴포넌트
- * (MetricCard, FilterBar, ApprovalCard, EmptyState, ConfirmPanel, Notice)를 더한 것.
+ * (MetricCard, FilterBar, ApprovalCard, RecordCard, FieldList, EmptyState, ConfirmPanel, Notice)를 더한 것.
  * 자산 패키지의 "A2UI 카탈로그" 항목이 바로 이 정의이고, 고객사 에이전트는
  * 이 카탈로그의 컴포넌트 이름만 써서 화면을 조립한다.
  */
@@ -176,7 +176,58 @@ export const Notice = createComponentImplementation(NoticeApi, ({ props }) => (
   <div className={`a2-notice ${props.tone ?? 'warn'}`}>{String(props.text ?? '')}</div>
 ));
 
-export const DOMAIN_COMPONENTS: ReactCatalogComponent[] = [MetricCard, FilterBar, ApprovalCard, EmptyState, ConfirmPanel, Notice];
+/* ── RecordCard: 아무 엔티티의 한 건 (목록용) ── */
+const RecordCardApi = {
+  name: 'RecordCard',
+  schema: z.object({
+    title: CommonSchemas.DynamicString,
+    subtitle: CommonSchemas.DynamicString.optional(),
+    status: CommonSchemas.DynamicString.optional(),
+    meta: CommonSchemas.DynamicString.optional(),
+    badge: CommonSchemas.DynamicString.optional(),
+    onSelect: CommonSchemas.Action.optional(),
+    weight: z.number().optional(),
+  }),
+};
+export const RecordCard = createComponentImplementation(RecordCardApi, ({ props }) => {
+  const badge = String(props.badge ?? '');
+  const status = String(props.status ?? '');
+  return (
+    <div className={`a2-approval a2-record${badge ? ' due' : ''}`} onClick={() => void props.onSelect?.()} role="button" tabIndex={0}>
+      <div className="head">
+        <span className="title">{String(props.title ?? '')}</span>
+        <div className="badges">
+          {badge && <span className="tag warn">{badge}</span>}
+          {status && <span className={`tag${/완료|승인|유지/.test(status) ? ' ok' : /반려|해지|연체/.test(status) ? ' danger' : ''}`}>{status}</span>}
+        </div>
+      </div>
+      <div className="meta">
+        {props.subtitle && <span className="amount">{String(props.subtitle)}</span>}
+        {props.meta && <span>{String(props.meta)}</span>}
+      </div>
+    </div>
+  );
+});
+
+/* ── FieldList: 한 건의 항목 전체 (상세용) ── */
+const FieldListApi = {
+  name: 'FieldList',
+  schema: z.object({
+    title: CommonSchemas.DynamicString.optional(),
+    items: z.array(z.object({ label: z.string(), value: z.string() })),
+    weight: z.number().optional(),
+  }),
+};
+export const FieldList = createComponentImplementation(FieldListApi, ({ props }) => (
+  <div className="a2-fields">
+    {props.title && <div className="t">{String(props.title)}</div>}
+    <dl>
+      {props.items.map((it) => (<div key={it.label}><dt>{it.label}</dt><dd>{it.value}</dd></div>))}
+    </dl>
+  </div>
+));
+
+export const DOMAIN_COMPONENTS: ReactCatalogComponent[] = [MetricCard, FilterBar, ApprovalCard, RecordCard, FieldList, EmptyState, ConfirmPanel, Notice];
 
 /** 기본 카탈로그 구현(Web Components). basicCatalog가 쓰는 것과 같은 목록. */
 const BASIC: readonly ReactCatalogComponent[] = [

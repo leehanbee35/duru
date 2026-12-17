@@ -6,7 +6,7 @@
  * 기준 렌더러(@a2ui/react)로 그려서 시나리오별 화면을 확인한다.
  */
 import { CATALOG_ID } from './catalog';
-import type { Role } from '../data/project';
+import type { EvalCase, Role, Scenario } from '../data/project';
 
 export interface ApprovalItem {
   id: string;
@@ -68,7 +68,7 @@ export function inboxRows(opts: InboxOptions) {
   return deriveApprovalRows(opts).filter((r) => r.status === '대기');
 }
 
-/** 결재함(SCR-APV-001) 화면을 조립하는 메시지 묶음 */
+/** 결재함(SCR-APV-001) 화면 메시지 묶음. 에이전트가 쓴 화면 JSON의 예시이자 평가 실행의 기준 화면 */
 export function buildInboxMessages(opts: InboxOptions): A2uiMessage[] {
   const surfaceId = opts.surfaceId ?? 'approval-inbox';
   const rows = inboxRows(opts);
@@ -211,6 +211,7 @@ export interface PreviewCase {
   role: Role;
   items: ApprovalItem[];
   expect: string;
+  scenarioId?: string;
 }
 
 export const PREVIEW_CASES: PreviewCase[] = [
@@ -220,3 +221,47 @@ export const PREVIEW_CASES: PreviewCase[] = [
   { id: 'EV-04', label: '요청자 권한', utterance: '내가 올린 결재 어디까지 갔어?', role: '요청자', items: SAMPLE_APPROVALS.filter((a) => a.requester.startsWith('김민수')), expect: '승인 · 반려 버튼 없음, 회수 버튼만' },
   { id: 'EV-05', label: '대기 0건', utterance: '이번 주 결재 대기 건 정리해줘', role: '승인권자', items: [], expect: '0건 안내 화면 (EmptyState)' },
 ];
+
+/**
+ * 미리보기 대상 id(평가 케이스 · 시나리오) → 케이스.
+ * 전용 케이스(PREVIEW_CASES)가 없으면 시나리오의 역할 · 발화로 만든다. 어떤 화면을 그릴지는 screenForCase가 정한다.
+ */
+export function resolvePreviewCase(id: string | null, scenarios: Scenario[], evals: EvalCase[]): PreviewCase | null {
+  if (!id) return null;
+  const fixed = PREVIEW_CASES.find((c) => c.id === id);
+  if (fixed) return fixed;
+  const ev = evals.find((e) => e.id === id);
+  const sc = scenarios.find((s) => s.id === (ev ? ev.scenarioId : id));
+  if (!sc) return null;
+  const approval = sc.entityId === 'ENT-APPROVAL';
+  return {
+    id,
+    label: sc.title,
+    utterance: ev?.utterance ?? sc.utterances[0] ?? sc.title,
+    role: sc.roles[0] ?? '승인권자',
+    items: approval ? SAMPLE_APPROVALS : [],
+    expect: ev?.expect ?? '',
+    scenarioId: sc.id,
+  };
+}
+
+/** 미리보기 드롭다운에 보여 줄 같은 시나리오의 발화들 */
+export function previewOptions(current: PreviewCase, scenarios: Scenario[], evals: EvalCase[]): { id: string; utterance: string; label: string }[] {
+  if (PREVIEW_CASES.some((c) => c.id === current.id)) return PREVIEW_CASES.map((c) => ({ id: c.id, utterance: c.utterance, label: c.label }));
+  const ev = evals.find((e) => e.id === current.id);
+  const sc = scenarios.find((s) => s.id === (ev ? ev.scenarioId : current.id));
+  if (!sc) return [{ id: current.id, utterance: current.utterance, label: current.label }];
+  const own = evals.filter((e) => e.scenarioId === sc.id).map((e) => ({ id: e.id, utterance: e.utterance, label: e.condition }));
+  return own.length ? own : [{ id: sc.id, utterance: current.utterance, label: sc.title }];
+}
+
+/** 미리보기 케이스 → 그릴 화면. 결재 케이스는 결재함, 그 외는 같은 영역의 화면 중 JSON이 있는 것 → 목록 → 첫 화면 (정의 안 된 화면은 마지막 후보) */
+export function screenForCase<S extends { id: string; menu: string; title: string; status: string; a2ui?: unknown }>(c: PreviewCase, scenarios: Scenario[], screens: S[]): S | null {
+  if (PREVIEW_CASES.some((x) => x.id === c.id)) return screens.find((s) => s.id === 'SCR-APV-001') ?? null;
+  const sc = scenarios.find((s) => s.id === c.scenarioId);
+  if (!sc) return null;
+  const all = screens.filter((s) => s.menu === sc.domain);
+  const own = all.filter((s) => s.status !== 'none');
+  const pick = (list: S[]) => list.find((s) => s.a2ui) ?? list.find((s) => /목록|함$/.test(s.title)) ?? list[0] ?? null;
+  return pick(own) ?? pick(all);
+}

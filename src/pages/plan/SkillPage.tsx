@@ -10,7 +10,7 @@ import { PREVIEW_CASES } from '../../a2ui/messages';
 export default function SkillPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { skills, scenarios, policies, addSkillStep, resolveSuggestion, resolved, runEvals, evals, updateSkill, setPreviewCase, confirmItem } = useProject();
+  const { skills, scenarios, identity, policies, addSkillStep, resolveSuggestion, resolved, runEvals, evals, updateSkill, setPreviewCase, confirmItem } = useProject();
 
   const skill = skills.find((s) => s.id === id);
   const scenario = scenarios.find((s) => s.id === skill?.scenarioId);
@@ -25,6 +25,7 @@ export default function SkillPage() {
         <PageHead title="업무 스킬" meta={`${skills.length}개 · 시나리오 하나에 스킬 하나. 에이전트가 화면을 조립하는 절차`} />
         <AssetList
           storageKey="skills"
+          groupOrder={identity.domains}
           rows={skills.map((x) => ({ id: x.id, title: <strong>{scenarios.find((sc) => sc.id === x.scenarioId)?.title ?? x.id}</strong>, text: `${x.id} ${x.when} ${scenarios.find((sc) => sc.id === x.scenarioId)?.title ?? ''}`, group: groupOf(x), status: reviewStatus(x.review), review: x.review, to: `/plan/skills/${x.id}`, meta: x.when }))}
           idLabel="스킬 ID"
           nameLabel="시나리오"

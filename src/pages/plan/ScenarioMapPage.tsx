@@ -4,11 +4,12 @@ import { TaskPlanSide, Workspace } from '../../components/Layout';
 import { Button, Chip, ConfirmControl, Field, ListEditor, PageDetail, PageHead, LinkList, StatusDot } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import type { Role } from '../../data/project';
-import { PREVIEW_CASES } from '../../a2ui/messages';
+import { PREVIEW_CASES, resolvePreviewCase, screenForCase } from '../../a2ui/messages';
+import { DOMAIN_COMPONENTS } from '../../a2ui/catalog';
 import { reviewStatus } from '../../components/AssetList';
 
 export default function ScenarioMapPage() {
-  const { scenarios, entities, updateScenario, identity, evals, setPreviewCase, confirmItem } = useProject();
+  const { scenarios, entities, updateScenario, identity, evals, setPreviewCase, confirmItem, screens, components } = useProject();
   const [params] = useSearchParams();
   // 시나리오를 고르면 우측 미리보기가 그 시나리오의 평가 케이스를 보여준다.
   const caseFor = (sid: string) => evals.find((e) => e.scenarioId === sid && PREVIEW_CASES.some((c) => c.id === e.id))?.id ?? evals.find((e) => e.scenarioId === sid)?.id ?? sid;
@@ -25,7 +26,8 @@ export default function ScenarioMapPage() {
 
   /* 영역이 많아지면(수십 개) 열을 접어 두고, 검색 · 필터에 걸린 열과 고른 시나리오의 열만 편다 */
   const MANY = DOMAINS.length > 6;
-  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  /* 아코디언: 한 번에 한 영역만 연다. null 이면 고른 시나리오의 영역 */
+  const [openDomain, setOpenDomain] = useState<string | null | undefined>(undefined);
   const filtering = q.trim() !== '' || domainFilter !== '전체' || status !== '전체' || role !== '전체';
   const visible = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -33,9 +35,24 @@ export default function ScenarioMapPage() {
   }, [scenarios, role, q, domainFilter, status]);
   const selected = scenarios.find((s) => s.id === selectedId) ?? scenarios[0];
   const shownDomains = domainFilter === '전체' ? DOMAINS : DOMAINS.filter((d) => d === domainFilter);
-  const isOpen = (d: string) => opened[d] ?? (!MANY || filtering || d === selected?.domain);
-  const toggleOpen = (d: string) => setOpened((o) => ({ ...o, [d]: !isOpen(d) }));
+  const isOpen = (d: string) => !MANY || (openDomain === undefined ? d === selected?.domain : openDomain === d);
+  /* 영역을 열면 그 영역의 첫 시나리오를 바로 골라서 상세(메인창)까지 같이 편다 */
+  const toggleOpen = (d: string) => {
+    const open = !isOpen(d);
+    setOpenDomain(open ? d : null);
+    if (open && selected?.domain !== d) {
+      const first = visible.find((s) => s.domain === d) ?? scenarios.find((s) => s.domain === d);
+      if (first) { setSelectedId(first.id); setPreviewCase(caseFor(first.id)); }
+    }
+  };
   const entity = entities.find((e) => e.id === selected?.entityId);
+  /* 이 시나리오가 닿는 화면 · 디자인 컴포넌트 · 빌드 상태. 기획이 디자인 · 빌드까지 이어졌는지 여기서 바로 본다 */
+  const linkedCase = selected ? resolvePreviewCase(selected.id, scenarios, evals) : null;
+  const linkedScreen = linkedCase ? screenForCase(linkedCase, scenarios, screens) : null;
+  const domainNames = new Set(DOMAIN_COMPONENTS.map((c) => c.name));
+  const usedKeys = Array.from(new Set((linkedScreen?.a2ui?.messages ?? []).flatMap((m) => ((m as { updateComponents?: { components?: { component?: string }[] } }).updateComponents?.components ?? []).map((c) => c.component ?? '')).filter((k) => domainNames.has(k))));
+  const usedCmps = usedKeys.map((k) => ({ key: k, cmp: components.find((c) => c.key === k) }));
+  const missingDesign = usedCmps.filter((u) => !u.cmp).map((u) => u.key);
   const domainCount = new Set(scenarios.map((s) => s.domain)).size;
 
   const toggleRole = (r: Role) => selected && updateScenario(selected.id, (sc) => ({ ...sc, roles: sc.roles.includes(r) ? sc.roles.filter((x) => x !== r) : [...sc.roles, r] }));
@@ -51,8 +68,11 @@ export default function ScenarioMapPage() {
           <Button variant="primary">+ 시나리오</Button>
         }
       />
-      <div className="asset-filters">
+      <div className="asset-filters" style={{ marginBottom: 24 }}>
         <input className="field" placeholder="ID · 제목 · 발화 검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="검색" />
+        <select className="field select" value={role} onChange={(e) => setRole(e.target.value as Role | '전체')} aria-label="역할">
+          {ROLES.map((r) => <option key={r} value={r}>{r === '전체' ? '역할 전체' : r}</option>)}
+        </select>
         <select className="field select" value={domainFilter} onChange={(e) => setDomainFilter(e.target.value)} aria-label="영역">
           <option value="전체">영역 전체</option>
           {DOMAINS.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -63,15 +83,6 @@ export default function ScenarioMapPage() {
         </select>
         <span className="legend">{visible.length} / {scenarios.length}</span>
         {filtering && <button type="button" className="link-btn" onClick={() => { setQ(''); setDomainFilter('전체'); setStatus('전체'); setRole('전체'); }}>필터 지우기</button>}
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <div className="chip-row">
-          <span className="lbl">역할</span>
-          {ROLES.map((r) => (
-            <Chip key={r} active={role === r} onClick={() => setRole(r)}>{r}</Chip>
-          ))}
-        </div>
-        <span className="legend">실선 = 스킬 연결됨 · 점선 = 스킬 없음 · 그림자 = 보고 있는 시나리오</span>
       </div>
 
       {outside.length > 0 && <p className="legend" style={{ marginBottom: 12 }}>베이스의 업무 영역에 없는 시나리오 {outside.length}개({outside.map((s) => `${s.title}·${s.domain}`).join(', ')})는 열에 안 보입니다. 베이스에 영역을 추가하거나 시나리오 영역을 바꿔 주십시오.</p>}
@@ -97,10 +108,11 @@ export default function ScenarioMapPage() {
                       key={s.id}
                       type="button"
                       className={['node-card', s.skillId ? '' : 'dashed', s.id === selected?.id ? 'selected' : ''].filter(Boolean).join(' ')}
-                      onClick={() => { setSelectedId(s.id); setPreviewCase(caseFor(s.id)); }}
+                      onClick={() => { setSelectedId(s.id); setPreviewCase(caseFor(s.id)); setOpenDomain(d); }}
                     >
                       <div className="t"><StatusDot review={s.review} /> {s.title}</div>
-                      <div className="s">발화 예시 {s.utterances.length} · {s.status}</div>
+                      {/* 카드 둘째 줄: 사용자가 실제로 하는 말(첫 발화). 상태는 점으로 이미 보인다 */}
+                      <div className="s">{s.utterances[0] ? `“${s.utterances[0]}”` : '발화 예시 없음'}</div>
                     </button>
                   ))}
                   {cards.length === 0 && <div className="legend">조건에 맞는 시나리오가 없습니다</div>}
@@ -114,7 +126,7 @@ export default function ScenarioMapPage() {
                       <div className="page-eyebrow mono">{selected.id}</div>
                       <Field size="title" value={selected.title} onChange={(v) => updateScenario(selected.id, (sc) => ({ ...sc, title: v }))} />
                       <div className="chip-row" style={{ marginTop: 8 }}>
-                        <span className="lbl">역할</span>
+                        <span className="lbl" title="이 시나리오를 쓰는 사용자(역할). 역할별로 무엇까지 할 수 있는지는 권한 매트릭스에서">사용자</span>
                         {identity.roles.map((r) => <Chip key={r} active={selected.roles.includes(r)} onClick={() => toggleRole(r)}>{r}</Chip>)}
                       </div>
 
@@ -127,13 +139,38 @@ export default function ScenarioMapPage() {
                         <h4>연결</h4>
                         <ConfirmControl review={selected.review} onConfirm={() => confirmItem('scenario', selected.id)} />
                       </div>
-                      <LinkList
-                        items={[
-                          ...(entity ? [{ to: `/plan/entities/${entity.id}`, label: `엔티티 · ${entity.name}` }] : []),
-                          ...(selected.skillId ? [{ to: `/plan/skills/${selected.skillId}`, label: `스킬 · ${selected.skillId}`, mono: true }] : [{ to: '/plan/skills', label: '스킬 · 아직 연결되지 않음' }]),
-                          { to: `/plan/evals?scenario=${selected.id}`, label: `평가 시나리오 ${selected.evalCount}개` },
-                        ]}
-                      />
+                      {/* 기획 → 디자인 → 빌드 순으로 묶어서, 어느 단계가 비었는지 바로 보이게 */}
+                      <div className="link-group">
+                        <span className="lbl">기획</span>
+                        <LinkList
+                          items={[
+                            ...(entity ? [{ to: `/plan/entities/${entity.id}`, label: `엔티티 · ${entity.name}` }] : []),
+                            ...(selected.skillId ? [{ to: `/plan/skills/${selected.skillId}`, label: `스킬 · ${selected.skillId}`, mono: true }] : [{ to: '/plan/skills', label: '스킬 · 아직 연결되지 않음', warn: true }]),
+                            { to: `/plan/evals?scenario=${selected.id}`, label: `평가 시나리오 ${selected.evalCount}개`, warn: selected.evalCount === 0 },
+                            linkedScreen
+                              ? { to: `/page/screens/${linkedScreen.id}`, label: `화면 · ${linkedScreen.title}${linkedScreen.a2ui ? '' : ' · JSON 없음'}`, warn: !linkedScreen.a2ui }
+                              : { to: '/page/screens', label: '화면 · 아직 없음', warn: true },
+                          ]}
+                        />
+                      </div>
+                      <div className="link-group">
+                        <span className="lbl">디자인</span>
+                        <LinkList
+                          items={[
+                            usedCmps.length
+                              ? { to: `/design?tab=컴포넌트${usedCmps[0].cmp ? `&cmp=${usedCmps[0].cmp.id}` : ''}`, label: `컴포넌트 · ${usedCmps.map((u) => u.cmp?.name ?? u.key).join(' · ')}${missingDesign.length ? ` · 디자인에 없음 ${missingDesign.length}` : ''}`, warn: missingDesign.length > 0 }
+                              : { to: '/design?tab=컴포넌트', label: '컴포넌트 · 쓰는 것 없음', warn: true },
+                          ]}
+                        />
+                      </div>
+                      <div className="link-group">
+                        <span className="lbl">빌드</span>
+                        <LinkList
+                          items={[
+                            { to: '/publish', label: linkedScreen?.a2ui ? `패키지에 포함 (${linkedScreen.id})` : '화면 JSON 없어 패키지에 안 들어감', warn: !linkedScreen?.a2ui },
+                          ]}
+                        />
+                      </div>
                     </div>
                   </PageDetail>
                 </div>

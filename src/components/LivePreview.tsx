@@ -69,8 +69,6 @@ export function LivePreview() {
         <div className="live-head"><h4>라이브 미리보기</h4><span className="legend">{version} 기준</span></div>
         <div className="live-empty">
           <strong>아직 고른 화면이 없습니다</strong>
-          <span>왼쪽에서 선택하면 화면이 출력됩니다.</span>
-          <span className="legend">예: <Link to="/plan/scenarios">시나리오 맵</Link>에서 "결재 현황 확인" 카드 클릭</span>
         </div>
       </div>
     );

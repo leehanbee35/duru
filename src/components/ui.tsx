@@ -119,12 +119,24 @@ export function KvRow({ k, v, strong }: { k: ReactNode; v: ReactNode; strong?: b
   );
 }
 
-export function LinkList({ items }: { items: { to: string; label: string; mono?: boolean }[] }) {
+/** 빨간 경고 아이콘(삼각형 !) */
+export function WarnIcon() {
+  return (
+    <svg className="warn-icon" width="14" height="14" viewBox="0 0 16 16" aria-label="주의" role="img">
+      <path d="M8 1.5 15 14H1L8 1.5z" fill="var(--color-danger)" />
+      <path d="M8 6v4" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="8" cy="12" r="0.9" fill="#fff" />
+    </svg>
+  );
+}
+
+export function LinkList({ items }: { items: { to: string; label: string; mono?: boolean; /** 비어 있거나 연결이 안 된 항목: 빨간 경고 아이콘 */ warn?: boolean }[] }) {
   return (
     <div className="link-list">
       {items.map((it) => (
-        <Link key={it.to + it.label} to={it.to} className={it.mono ? 'mono' : undefined}>
+        <Link key={it.to + it.label} to={it.to} className={[it.mono ? 'mono' : '', it.warn ? 'warn' : ''].filter(Boolean).join(' ') || undefined}>
           {it.label}
+          {it.warn && <WarnIcon />}
         </Link>
       ))}
     </div>

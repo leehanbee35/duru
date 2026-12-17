@@ -8,10 +8,10 @@ import { AssetList, DetailNav, reviewStatus } from '../../components/AssetList';
 
 export default function EntityPage() {
   const { id } = useParams();
-  const { entities, policies, skills, scenarios, addEntityState, resolveSuggestion, resolved, updateEntity, confirmItem } = useProject();
+  const { entities, policies, skills, scenarios, identity, addEntityState, resolveSuggestion, resolved, updateEntity, confirmItem } = useProject();
   const [tab, setTab] = useState('항목 · 상태');
   /* 엔티티의 영역: 이 엔티티를 쓰는 시나리오의 영역. 공통 엔티티는 "공통" */
-  const groupOf = (e: Entity) => (e.common ? '공통 (전 영역)' : scenarios.find((sc) => sc.entityId === e.id)?.domain ?? '기타');
+  const groupOf = (e: Entity) => (e.common ? '공통' : scenarios.find((sc) => sc.entityId === e.id)?.domain ?? '기타');
 
   if (!id) {
     return (
@@ -19,6 +19,7 @@ export default function EntityPage() {
         <PageHead title="엔티티 (업무 대상)" meta={`${entities.length}개 · 항목 · 상태 · 표시 규칙이 디자인 컴포넌트와 화면 조립의 기준`} />
         <AssetList
           storageKey="entities"
+          groupOrder={identity.domains}
           rows={entities.map((e) => ({ id: e.id, title: <strong>{e.name}</strong>, text: `${e.name} ${e.status}`, group: groupOf(e), status: reviewStatus(e.review), review: e.review, to: `/plan/entities/${e.id}`, meta: `항목 ${e.fields.length} · 상태 ${e.states.length}${e.status !== '확정' ? ` · ${e.status}` : ''}` }))}
           metaLabel="구성"
         />

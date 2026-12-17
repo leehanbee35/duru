@@ -7,7 +7,7 @@ import { AssetList, DetailNav, reviewStatus } from '../../components/AssetList';
 
 export default function PolicyPage() {
   const { id } = useParams();
-  const { policies, entities, updatePolicyApply, updatePolicy, confirmItem } = useProject();
+  const { policies, entities, identity, updatePolicyApply, updatePolicy, confirmItem } = useProject();
   /* 정책의 영역: ID 가운데 토막(POL-APPROVAL-001 → ENT-APPROVAL)의 엔티티 이름 */
   const groupOf = (p: Policy) => entities.find((e) => e.id === `ENT-${p.id.split('-')[1]}`)?.name ?? '기타';
 
@@ -17,6 +17,7 @@ export default function PolicyPage() {
         <PageHead title="정책 카드" meta={`${policies.length}개 · 조건 → 행동 · 예외 · 적용 방식. 스킬과 화면이 참조하는 규칙`} />
         <AssetList
           storageKey="policies"
+          groupOrder={identity.domains}
           rows={policies.map((p) => ({ id: p.id, title: <strong>{p.title}</strong>, text: `${p.title} ${p.condition.subject} ${p.condition.field} ${p.action}`, group: groupOf(p), status: reviewStatus(p.review), review: p.review, to: `/plan/policies/${p.id}`, meta: `${p.condition.subject} ${p.condition.field} ${p.condition.op} ${p.condition.value} → ${p.action}` }))}
           metaLabel="조건 → 행동"
         />

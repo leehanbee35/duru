@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { reviewDot, REVIEW_LABEL, type Review } from '../data/project';
+import { TAB_EDITORS, tabOfPath } from '../store/ProjectContext';
 
 /* ───── 공통 UI 조각. 색·간격·폰트는 전부 app.css의 토큰을 쓴다. ───── */
 
@@ -88,25 +89,33 @@ export function AiPanel({
   /** 본문 흐름이 아니라 작업 영역 우측 상단에 떠 있는 팝업. 처리되면 사라진다 */
   floating?: boolean; id?: string; eyebrow: string; message: ReactNode; primary?: string; secondary?: string; onPrimary?: () => void; onSecondary?: () => void; resolved?: '추가' | '무시'; link?: { to: string; label: string };
 }) {
-  if (floating && resolved) return null;
+  const [closed, setClosed] = useState(false);
+  const ro = useContext(ReadOnlyContext);
+  const { pathname } = useLocation();
+  const tab = tabOfPath(pathname);
+  const editors = tab ? TAB_EDITORS[tab].join(' · ') : '';
+  if (floating && (resolved || closed)) return null;
   return (
     <div className={`ai-panel${resolved ? ' resolved' : ''}${floating ? ' floating' : ''}`} data-id={id} role={floating ? 'dialog' : undefined} aria-label={floating ? eyebrow : undefined}>
+      {floating && <button type="button" className="ai-close" aria-label="닫기" onClick={() => setClosed(true)}>×</button>}
       <div className="k">{eyebrow}</div>
       <div className="m">{message}</div>
       {link && (
         <div style={{ marginBottom: 10 }}>
-          <Link to={link.to}>{link.label} →</Link>
+          <Link to={link.to}>{link.label}</Link>
         </div>
       )}
       {resolved ? (
         <div className="k">처리됨 · {resolved}</div>
       ) : (
-        (onPrimary || onSecondary) && (
+        (onPrimary || onSecondary) && (ro ? (
+          <div className="k ai-note">{editors ? `${editors} 권한에서 처리할 수 있습니다. 위의 테스트 권한을 바꿔 보세요.` : '읽기 전용 권한입니다.'}</div>
+        ) : (
           <div className="actions">
             {onPrimary && <Button variant="primary" size="sm" onClick={onPrimary}>{primary}</Button>}
             {onSecondary && <Button size="sm" onClick={onSecondary}>{secondary}</Button>}
           </div>
-        )
+        ))
       )}
     </div>
   );

@@ -110,18 +110,18 @@ export default function SkillPage() {
           <Button variant="primary" onClick={() => { runEvals(skillEvals.map((e) => e.id)); navigate(`/plan/evals?scenario=${skill.scenarioId}`); }}>평가 실행</Button>
         </div>
 
-        {skill.aiCheck && (
-          <div style={{ marginTop: 24 }}>
-            <AiPanel
-              eyebrow="AI 점검"
-              message={skill.aiCheck.message}
-              resolved={checkResolved}
-              onPrimary={() => { addSkillStep(skill.id, '0건이면 빈 상태 안내 (공통 패턴 EmptyState)', '컴포넌트 · EmptyState'); resolveSuggestion(checkId, '추가'); }}
-              onSecondary={() => resolveSuggestion(checkId, '무시')}
-            />
-          </div>
-        )}
       </PageDetail>
+      {skill.aiCheck && (
+        <AiPanel
+          floating
+          key={checkId}
+          eyebrow="AI 점검"
+          message={skill.aiCheck.message}
+          resolved={checkResolved}
+          onPrimary={() => { addSkillStep(skill.id, '0건이면 빈 상태 안내 (공통 패턴 EmptyState)', '컴포넌트 · EmptyState'); resolveSuggestion(checkId, '추가'); }}
+          onSecondary={() => resolveSuggestion(checkId, '무시')}
+        />
+      )}
     </Workspace>
   );
 }

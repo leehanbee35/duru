@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../components/Layout';
 import { Button, PageDetail, PageHead, SectionHead, SourceModal, Tag } from '../components/ui';
 import { useProject } from '../store/ProjectContext';
-import { BASIC_NAMES, CATALOG_ID, catalogDocument, DOMAIN_COMPONENTS, DOMAIN_PROPS } from '../a2ui/catalog';
+import { BASIC_NAMES, CATALOG_ID, CATALOG_PROPS, catalogDocument, DOMAIN_COMPONENTS, DOMAIN_PROPS } from '../a2ui/catalog';
 import { agentsMd, buildPackageFiles, downloadPackage, packageFileName, RUNTIME_FILES, runtimeCss, sha256, type PackageInput } from '../a2ui/package';
 import { entityMarkdown, policyMarkdown, pretty, screenSpecMarkdown, skillMarkdown } from '../a2ui/source';
 import { publishChecks, qualityChecks, tokensCss, tokensJson, type QualityGroup } from '../a2ui/publish';
@@ -100,7 +100,7 @@ function ComponentsTab() {
   const { components } = useProject();
   return (
     <>
-      <div className="legend" style={{ marginBottom: 16 }}>디자인 탭의 컴포넌트가 A2UI 카탈로그 구현(React)으로 나갑니다. 변형 · 상태 · 프로퍼티는 그대로 props 가 됩니다.</div>
+      <div className="legend" style={{ marginBottom: 16 }}>디자인 탭의 컴포넌트가 A2UI 카탈로그 구현(React)으로 나갑니다. 변형 · 상태는 props 값이 되고, props 이름은 카탈로그 스키마가 정합니다.</div>
       <table className="table">
         <thead><tr><th className="fit">컴포넌트</th><th>props</th><th className="fit">A2UI</th><th className="fit">파일</th></tr></thead>
         <tbody>
@@ -109,7 +109,7 @@ function ComponentsTab() {
             return (
               <tr key={c.name}>
                 <td className="fit"><strong>{c.name}</strong></td>
-                <td className="legend">{[...c.variants.map((v) => `variant: ${v}`), ...c.states.map((s) => `state: ${s}`), ...c.props].join(' · ') || '—'}</td>
+                <td className="legend">{[...c.variants.map((v) => `variant: ${v}`), ...c.states.map((s) => `state: ${s}`), ...(CATALOG_PROPS[c.key] ?? [])].join(' · ') || '—'}</td>
                 <td className="fit">{impl ? <Tag tone="ok">카탈로그 등록</Tag> : <Tag tone="warn">미구현</Tag>}</td>
                 <td className="fit mono">components/react/{c.name}.tsx</td>
               </tr>

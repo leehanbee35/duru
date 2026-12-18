@@ -298,6 +298,12 @@ export const DOMAIN_PROPS: Record<string, string[]> = Object.fromEntries(
   [MetricCardApi, FilterBarApi, ApprovalCardApi, RecordCardApi, FieldListApi, FormPanelApi, EmptyStateApi, ConfirmPanelApi, NoticeApi].map((a) => [a.name, Object.keys((a.schema as unknown as { shape: Record<string, unknown> }).shape ?? {})]),
 );
 
+/** 카탈로그 전체(기본 + 도메인)의 props 이름. 디자인 탭 프로퍼티 칸이 이걸 읽는다 — 손으로 적는 props는 없다. */
+export const CATALOG_PROPS: Record<string, string[]> = Object.fromEntries(
+  ([...BASIC, ...DOMAIN_COMPONENTS] as unknown as { name: string; schema?: { shape?: Record<string, unknown> } }[])
+    .map((c) => [c.name, Object.keys(c.schema?.shape ?? {}).filter((k) => !k.startsWith('@') && k !== 'weight')]),
+);
+
 export const approvalCatalog = new Catalog<ReactCatalogComponent, FunctionImplementation>(
   CATALOG_ID,
   '1.0',

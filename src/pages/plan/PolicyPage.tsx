@@ -100,10 +100,10 @@ export default function PolicyPage() {
       </table>
       <div style={{ marginTop: 8 }}><button type="button" className="strip-add" onClick={() => patch((p) => ({ ...p, decisionTable: [...p.decisionTable, { amount: '', budget: '', result: '' }] }))}>+ 행 추가</button></div>
 
+      {policy.aiCheck && (
+        <AiPanel floating key={policy.id} eyebrow={policy.aiCheck.title} message={policy.aiCheck.message} link={{ to: `/plan/policies/${policy.aiCheck.link}`, label: '두 정책 나란히 보기' }} />
+      )}
       <PageDetail>
-        {policy.aiCheck && (
-          <AiPanel eyebrow={policy.aiCheck.title} message={policy.aiCheck.message} link={{ to: `/plan/policies/${policy.aiCheck.link}`, label: '두 정책 나란히 보기' }} />
-        )}
         <h4>출처</h4>
         <div>{policy.source}</div>
         <h4>이 정책을 쓰는 스킬</h4>

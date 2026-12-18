@@ -219,19 +219,21 @@ export default function EntityPage() {
         </table></div>
       )}
 
+      {suggestion && (
+        <AiPanel
+          floating
+          key={suggestion.id}
+          id={suggestion.id}
+          eyebrow={`AI 제안 · ${suggestion.source}`}
+          message={suggestion.message}
+          resolved={suggestionResolved}
+          onPrimary={() => { addEntityState(entity.id, 'hold', '보류', '재검토 (승인권자)'); resolveSuggestion(suggestion.id, '추가'); }}
+          onSecondary={() => resolveSuggestion(suggestion.id, '무시')}
+        />
+      )}
+
       <PageDetail split>
         <div>
-        {suggestion && (
-          <AiPanel
-            id={suggestion.id}
-            eyebrow={`AI 제안 · ${suggestion.source}`}
-            message={suggestion.message}
-            resolved={suggestionResolved}
-            onPrimary={() => { addEntityState(entity.id, 'hold', '보류', '재검토 (승인권자)'); resolveSuggestion(suggestion.id, '추가'); }}
-            onSecondary={() => resolveSuggestion(suggestion.id, '무시')}
-          />
-        )}
-
         <h4>쓰이는 컴포넌트</h4>
         {usedByScreen.length > 0 ? (
           <div className="used-comps">

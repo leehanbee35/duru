@@ -60,6 +60,8 @@ export function loadPersisted<S extends { entities: Entity[]; screens: Screen[];
       // 카탈로그에 새 공통 컴포넌트(입력 폼 등)가 생겼으면 디자인 컴포넌트 목록에도 붙인다
       const cmp = (snap as unknown as { components?: { key: string }[] }).components;
       if (cmp) (snap as unknown as { components: unknown[] }).components = [...cmp, ...seedComponents.filter((s) => !cmp.some((x) => x.key === s.key))];
+      // 이름이 바뀐 공통 컴포넌트: "빈 상태" → "데이터 없음"
+      for (const c of (cmp ?? []) as { key: string; name: string }[]) if (c.key === 'EmptyState' && c.name === '빈 상태') c.name = '데이터 없음';
       // 항목별 확정이 생기기 전 저장본: 베이스 전체 확정자 · 날짜를 모든 항목에 옮긴다
       const idn = snap.identity as { fieldReview?: Record<string, unknown>; fixedBy?: string; fixedAt?: string; agentDraft?: { fields: string[] } };
       const drafted = new Set(idn.agentDraft?.fields ?? []);

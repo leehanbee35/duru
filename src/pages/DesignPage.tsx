@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { NavGroup, Workspace } from '../components/Layout';
-import { AiPanel, Button, Field, FieldSelect, InfoBox, ListEditor, PageDetail, PageHead, SectionHead, SourceModal, Tag, TagsField } from '../components/ui';
+import { AiPanel, Button, Field, FieldSelect, InfoBox, ListEditor, PageDetail, PageHead, SectionHead, SourceModal, Tag, TagsField, WarnIcon } from '../components/ui';
 import { ComponentSample } from '../components/ComponentSample';
 import { useProject } from '../store/ProjectContext';
 import { BASIC_NAMES, DOMAIN_COMPONENTS } from '../a2ui/catalog';
+import { propsOfComponent } from '../agent/componentProps';
 import { AssetList, DetailNav } from '../components/AssetList';
-import type { ComponentCategory, DesignComponent, DesignToken, DesignTokens } from '../data/project';
+import type { ComponentCategory, DesignComponent, DesignToken, DesignTokens, Entity, Policy, Scenario, ScreenA2ui, Skill } from '../data/project';
 
 const TABS = ['베이스', '토큰', '컴포넌트', '업무 공통 패턴'];
 const CATEGORIES: ComponentCategory[] = ['기본 요소', '업무 공통 패턴', '도메인 컴포넌트'];
@@ -15,7 +16,7 @@ const DESIGN_RULES = ['화면을 그리지 않는다. 토큰과 컴포넌트 명
 
 export default function DesignPage() {
   const [params, setParams] = useSearchParams();
-  const { entities, tokens, setTokens, patterns, setPatterns, identity, components, updateComponent, setComponents, skills, screens } = useProject();
+  const { entities, tokens, setTokens, patterns, setPatterns, identity, components, updateComponent, setComponents, skills, screens, policies, scenarios } = useProject();
   const tab = TABS.includes(params.get('tab') ?? '') ? (params.get('tab') as string) : params.get('component') ? '컴포넌트' : '베이스';
   const setTab = (t: string) => setParams((p) => { p.set('tab', t); return p; });
   const focusKey = params.get('component');
@@ -34,11 +35,13 @@ export default function DesignPage() {
     const missing = ent.states.map((s) => s.label).filter((l) => !c.variants.includes(l));
     return missing.length ? [{ component: c, entity: ent, missing }] : [];
   });
+  const [later, setLater] = useState<string[]>([]); // "나중에"를 누른 경고는 이 페이지에 있는 동안 다시 띄우지 않는다
+  const mismatch = mismatches.find((m) => !later.includes(`${m.component.id}:${m.missing.join(',')}`));
 
   const addComponent = () => {
     const n = components.length + 1;
     const id = `CMP-${String(900 + n).padStart(3, '0')}`;
-    setComponents((list) => [...list, { id, name: '새 컴포넌트', key: `NewComponent${n}`, category: '기본 요소', variants: ['기본'], states: ['기본'], props: [], tokens: [], uses: [], a11y: [], figma: '초안' }]);
+    setComponents((list) => [...list, { id, name: '새 컴포넌트', key: `NewComponent${n}`, category: '기본 요소', variants: ['기본'], states: ['기본'], tokens: [], uses: [], a11y: [], figma: '초안' }]);
     select(id);
   };
 
@@ -55,6 +58,9 @@ export default function DesignPage() {
           components={components}
           skills={skills}
           screens={screens}
+          entities={entities}
+          policies={policies}
+          scenarios={scenarios}
           patterns={patterns}
           catalog={inCatalog(selected.key)}
         />
@@ -110,19 +116,25 @@ export default function DesignPage() {
         </>
       )}
 
+      {mismatch && (
+        <AiPanel
+          floating
+          key={`${mismatch.component.id}:${mismatch.missing.join(',')}`}
+          eyebrow="불일치 경고 · 엔티티 ↔ 컴포넌트"
+          message={`엔티티 '${mismatch.entity.name}'의 상태 '${mismatch.missing.join(', ')}'이(가) ${mismatch.component.name}(${mismatch.component.key}) 변형에 없습니다. 변형에 추가하시겠습니까?`}
+          primary="변형에 추가"
+          secondary="나중에"
+          onPrimary={() => updateComponent(mismatch.component.id, (c) => ({ ...c, variants: [...c.variants, ...mismatch.missing] }))}
+          onSecondary={() => setLater((s) => [...s, `${mismatch.component.id}:${mismatch.missing.join(',')}`])}
+          link={{ to: `/plan/entities/${mismatch.entity.id}`, label: `엔티티 "${mismatch.entity.name}" 열기` }}
+        />
+      )}
       <PageDetail>
+        <h4>엔티티 ↔ 컴포넌트</h4>
         {mismatches.length > 0 ? (
-          <AiPanel
-            eyebrow="불일치 경고 · 엔티티 ↔ 컴포넌트"
-            message={`엔티티 '${mismatches[0].entity.name}'의 상태 '${mismatches[0].missing.join(', ')}'이(가) ${mismatches[0].component.name}(${mismatches[0].component.key}) 변형에 없습니다. 변형에 추가하시겠습니까?`}
-            primary="변형에 추가"
-            secondary="나중에"
-            onPrimary={() => updateComponent(mismatches[0].component.id, (c) => ({ ...c, variants: [...c.variants, ...mismatches[0].missing] }))}
-            onSecondary={() => undefined}
-            link={{ to: `/plan/entities/${mismatches[0].entity.id}`, label: `엔티티 "${mismatches[0].entity.name}" 열기` }}
-          />
+          <div className="legend">{mismatches.map((m) => `${m.component.name} 변형에 상태 "${m.missing.join(', ')}" 없음`).join(' · ')}</div>
         ) : (
-          <><h4>엔티티 ↔ 컴포넌트</h4><div className="legend">도메인 컴포넌트의 변형이 엔티티 상태와 모두 맞습니다.</div></>
+          <div className="legend">도메인 컴포넌트의 변형이 엔티티 상태와 모두 맞습니다.</div>
         )}
         <h4>피그마 동기화</h4>
         <div className="kv-row"><span>토큰 → Variables</span><span className="v strong">동기화됨</span></div>
@@ -270,12 +282,15 @@ function ComponentMatrixRow({ name, variant, states, wide }: { name: string; var
 }
 
 /* ───── 컴포넌트 우측: 속성, 쓰는 토큰 · 컴포넌트, 쓰이는 곳 ───── */
-function ComponentProps({ c, onChange, onRemove, allTokens, components, skills, screens, patterns, catalog }: {
+function ComponentProps({ c, onChange, onRemove, allTokens, components, skills, screens, patterns, catalog, entities, policies, scenarios }: {
   c: DesignComponent; onChange: (fn: (c: DesignComponent) => DesignComponent) => void; onRemove: () => void;
-  allTokens: DesignToken[]; components: DesignComponent[]; skills: { id: string; steps: { text: string; tagValue?: string }[] }[];
-  screens: { id: string; title: string; sections: { component: string }[] }[]; patterns: string[]; catalog: string;
+  allTokens: DesignToken[]; components: DesignComponent[]; skills: Skill[];
+  screens: { id: string; title: string; sections: { component: string }[]; a2ui?: ScreenA2ui }[]; patterns: string[]; catalog: string;
+  entities: Entity[]; policies: Policy[]; scenarios: Scenario[];
 }) {
   const [showCode, setShowCode] = useState(false);
+  /* 프로퍼티는 카탈로그 스키마 + 조립 결과에서 집계 (읽기 전용) */
+  const props = useMemo(() => propsOfComponent(c, { screens, entities, policies, scenarios, skills }), [c, screens, entities, policies, scenarios, skills]);
   const usedBySkills = skills.filter((s) => s.steps.some((st) => (st.tagValue ?? '').includes(c.key) || st.text.includes(c.key) || st.text.includes(c.name)));
   const usedByScreens = screens.filter((s) => s.sections.some((sec) => sec.component.includes(c.key)));
   const usedByPatterns = patterns.filter((p) => p.includes(c.key));
@@ -298,9 +313,20 @@ function ComponentProps({ c, onChange, onRemove, allTokens, components, skills, 
         <tbody>
           <tr><td className="fit">변형</td><td><TagsField items={c.variants} onChange={(items) => onChange((x) => ({ ...x, variants: items }))} placeholder="변형 추가" /></td></tr>
           <tr><td className="fit">상태</td><td><TagsField items={c.states} onChange={(items) => onChange((x) => ({ ...x, states: items }))} placeholder="상태 추가" /></td></tr>
-          <tr><td className="fit">프로퍼티</td><td><TagsField items={c.props} onChange={(items) => onChange((x) => ({ ...x, props: items }))} placeholder="prop 추가" /></td></tr>
         </tbody>
       </table>
+
+      <div className="comp-sub-head"><strong>프로퍼티</strong><span className="legend">카탈로그 · 조립 결과에서 자동 집계</span></div>
+      <table className="table compact prop-table"><tbody>
+        {props.map((p) => (
+          <tr key={p.name} className={p.used ? '' : 'unused'}>
+            <td className="mono">{p.name}{p.unknown && <WarnIcon />}</td>
+            <td className="legend">{p.to ? <Link to={p.to}>{p.source}</Link> : p.source}</td>
+          </tr>
+        ))}
+        {props.length === 0 && <tr><td colSpan={2} className="legend">없음 · 카탈로그에 없는 코드명입니다. 빌드 탭 카탈로그에 구현이 생기면 여기에 뜹니다.</td></tr>}
+      </tbody></table>
+      {props.some((p) => p.unknown) && <div className="legend">조립 결과가 넘기는데 카탈로그 스키마에 없는 prop이 있습니다. 런타임 코드에 추가해야 화면에 반영됩니다.</div>}
 
       <div className="comp-sub-head"><strong>쓰는 토큰</strong>
         {addableTokens.length > 0 && <select className="field select sm" value="" onChange={(e) => e.target.value && onChange((x) => ({ ...x, tokens: [...x.tokens, e.target.value] }))}><option value="">+ 추가</option>{addableTokens.map((t) => <option key={t.name} value={t.name}>{t.label || t.name}</option>)}</select>}
@@ -333,7 +359,7 @@ function ComponentProps({ c, onChange, onRemove, allTokens, components, skills, 
 
       <SourceModal title={`코드 · ${c.name} (${c.key})`} open={showCode} onClose={() => setShowCode(false)} sources={[
         { label: '컴포넌트 명세 (JSON)', text: JSON.stringify({ ...c, catalog, usedBy: { skills: usedBySkills.map((s) => s.id), screens: usedByScreens.map((s) => s.id) } }, null, 2) },
-        { label: 'A2UI 사용 예', text: JSON.stringify({ component: c.key, id: `${c.key.toLowerCase()}-1`, props: Object.fromEntries(c.props.map((p) => [p, `<${p}>`])) }, null, 2) },
+        { label: 'A2UI 사용 예', text: JSON.stringify({ component: c.key, id: `${c.key.toLowerCase()}-1`, props: Object.fromEntries(props.map((p) => [p.name, `<${p.name}>`])) }, null, 2) },
       ]} />
     </div>
   );

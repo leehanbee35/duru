@@ -11,7 +11,7 @@ import { IDENTITY_FIELDS } from '../data/project';
  * 에이전트가 쓴 베이스 초안이 확정을 기다리는 동안에도 보인다(그 안내는 페이지가 아니라 이 팝업에 있다).
  */
 export function SaveFab() {
-  const { dirty, changedAreas, saved, identity, entities, save, discardChanges } = useProject();
+  const { dirty, changedAreas, changedDetails, saved, identity, entities, save, discardChanges } = useProject();
   const [open, setOpen] = useState(false);
   const draft = identity.agentDraft;
   const draftFields = draft?.fields.map((k) => IDENTITY_FIELDS.find((f) => f.key === k)?.label ?? String(k)) ?? [];
@@ -33,10 +33,14 @@ export function SaveFab() {
           <div className="modal save" role="dialog" aria-modal="true" aria-label="변경 반영" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head"><strong>변경 반영</strong><span className="legend">저장하면 새 버전이 되고, 미리보기 · 평가가 이 내용을 봅니다.</span></div>
             <div className="modal-body">
-              {changedAreas.length > 0 && (
+              {changedDetails.length > 0 && (
                 <div className="save-areas">
-                  <span className="k">바뀐 영역</span>
-                  <span className="chip-row">{changedAreas.map((a) => <span key={a} className="pill">{a}</span>)}</span>
+                  <span className="k">바뀐 내용</span>
+                  <ul className="save-detail">
+                    {changedDetails.map((d) => (
+                      <li key={d.area}><span className="pill">{d.area}</span><span className="items">{d.items.length ? d.items.join(', ') : '내용 변경'}</span></li>
+                    ))}
+                  </ul>
                 </div>
               )}
               {proposalCount > 0 && (

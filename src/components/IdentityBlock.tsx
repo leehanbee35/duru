@@ -17,7 +17,7 @@ export function IdentityStatement() {
     <div className="identity-statement">
       <div className="headline">{text.headline}</div>
       <div className="desc">{text.paragraphs.map((p, i) => <p key={i}>{p}</p>)}</div>
-      <div className="legend statement-note">AI로 자동생성 되었습니다</div>
+      <div className="legend statement-note">아래 베이스 내용을 바탕으로 AI가 자동 생성했습니다</div>
     </div>
   );
 }
@@ -66,7 +66,7 @@ export function IdentityBlock() {
 
   return (
     <div className={`identity${canEditBase ? ' editable' : ''}`}>
-      <SectionHead title={<>베이스 <span className="count">{IDENTITY_FIELDS.length}</span><span className="section-note">이 항목은 상단의 [AI 컨텍스트]를 토대로 생성되며, 수정 가능합니다</span></>} />
+      <SectionHead title={<>베이스 <span className="count">{IDENTITY_FIELDS.length}</span>{canEditBase && <span className="section-note">이 항목은 상단의 [AI 컨텍스트]를 토대로 생성되며, 수정 가능합니다</span>}</>} />
       <table className="table identity-table">
         <thead><tr><th className="fit">항목</th><th>값</th><th>결정 사항</th><th className="fit">영향도</th><th className="fit">상태</th></tr></thead>
         <tbody>

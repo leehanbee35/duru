@@ -83,8 +83,8 @@ export function publishChecks(x: { screens: Screen[]; scenarios: Scenario[]; ent
     { label: '저장 안 한 변경 없음', ok: !x.dirty, detail: x.dirty ? '우측 아래 "반영하기"를 먼저 누르십시오' : '현재 원본과 같음' },
     { label: '에이전트 초안 전부 확인', ok: drafts === 0, detail: drafts ? `노란 점 ${drafts}건 남음` : '남은 초안 없음', to: '/plan/scenarios' },
     { label: '모든 자산 확정(초록)', ok: unconfirmed === 0, detail: unconfirmed ? `확정 안 된 자산 ${unconfirmed}건` : '전부 확정', to: '/plan/base' },
-    { label: '화면 영역 구성 채움', ok: emptyScreens.length === 0, detail: emptyScreens.length ? `${emptyScreens.map((s) => s.title).join(', ')} 비어 있음` : `${x.screens.length}개 화면 모두 구성됨`, to: '/page/screens' },
-    { label: '화면 JSON(A2UI) 있음', ok: noJson.length === 0, detail: noJson.length ? `없음: ${noJson.map((s) => s.title).join(', ')} · 미리보기에서 "AI로 화면 만들기"` : `${live.length}개 화면 모두 있음`, to: noJson[0] ? `/page/screens/${noJson[0].id}` : '/page/screens' },
+    { label: '조립 결과 영역 구성 채움', ok: emptyScreens.length === 0, detail: emptyScreens.length ? `${emptyScreens.map((s) => s.title).join(', ')} 비어 있음` : `${x.screens.length}개 화면 모두 구성됨`, to: '/page/screens' },
+    { label: '조립 결과(A2UI JSON) 있음', ok: noJson.length === 0, detail: noJson.length ? `없음: ${noJson.map((s) => s.title).join(', ')} · 미리보기에서 "AI로 화면 만들기"` : `${live.length}개 화면 모두 있음`, to: noJson[0] ? `/page/screens/${noJson[0].id}` : '/page/screens' },
     { label: '평가 시나리오 통과', ok: failed === 0 && passed === x.evals.length && x.evals.length > 0, detail: `통과 ${passed} / ${x.evals.length}${failed ? ` · 실패 ${failed}` : ''}`, to: '/plan/evals' },
     { label: '디자인 토큰 정의', ok: x.tokens.color.length > 0 && x.tokens.type.length > 0, detail: `색 ${x.tokens.color.length} · 간격 ${x.tokens.space.length} · 모서리 ${x.tokens.radius.length} · 글자 ${x.tokens.type.length}`, to: '/design?tab=토큰' },
     { label: '런타임 CSS 변수가 토큰에 있음', ok: missingVars.length === 0, detail: missingVars.length ? `토큰에 없는 변수: ${missingVars.join(', ')} · 납품 화면에서 값이 비게 됩니다` : '런타임 CSS가 쓰는 변수 전부 tokens.css에 있음 · 미리보기 = 납품 화면', to: '/publish?tab=런타임' },
@@ -145,8 +145,8 @@ export function qualityChecks(x: { identity: Identity; screens: Screen[]; entiti
       { key: 'rwd-tables', label: '넓은 표 · 매트릭스의 좁은 화면 처리', ok: !mobile, manual: mobile, detail: mobile ? '가로 스크롤 또는 카드 전환' : '데스크톱 전용 · 해당 없음', to: '/design?tab=업무 공통 패턴' },
     ] },
     { group: '상태 처리', items: [
-      { key: 'state-empty', label: '화면마다 0건 상태', ok: noEmpty.length === 0, detail: noEmpty.length ? `없음: ${noEmpty.map((s) => s.title).join(', ')}` : '전부 정의됨', to: '/page/screens' },
-      { key: 'state-error', label: '화면마다 오류 상태', ok: noError.length === 0, detail: noError.length ? `없음: ${noError.map((s) => s.title).join(', ')}` : '전부 정의됨', to: '/page/screens' },
+      { key: 'state-empty', label: '조립 결과마다 0건 상태', ok: noEmpty.length === 0, detail: noEmpty.length ? `없음: ${noEmpty.map((s) => s.title).join(', ')}` : '전부 정의됨', to: '/page/screens' },
+      { key: 'state-error', label: '조립 결과마다 오류 상태', ok: noError.length === 0, detail: noError.length ? `없음: ${noError.map((s) => s.title).join(', ')}` : '전부 정의됨', to: '/page/screens' },
       { key: 'state-undefined', label: '"미정의" 상태 없음', ok: undefinedStates.length === 0, detail: undefinedStates.length ? undefinedStates.join(', ') : '없음', to: '/page/screens' },
     ] },
     { group: '언어 · 형식', items: [

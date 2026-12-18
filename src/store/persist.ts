@@ -3,8 +3,9 @@
  * 서버가 생기기 전까지의 임시 보관. 나중에 서버 API로 바꿀 때 이 파일의 load/save만 교체하면 된다.
  * - 함수 값(엔티티 aiSuggestion.apply)은 JSON에 남지 않으므로 복원 시 시드에서 다시 붙인다.
  */
-import { commonEntities, designComponents as seedComponents, designTokens as seedTokens, entities as seedEntities, identity as seedIdentity, screens as seedScreens } from '../data/project';
+import { commonEntities, designComponents as seedComponents, designTokens as seedTokens, entities as seedEntities, identity as seedIdentity } from '../data/project';
 import type { Entity, Screen } from '../data/project';
+import { ensureSkills } from '../agent/draftSkill';
 
 export const STORAGE_KEY = 'duru:project:v1';
 
@@ -21,20 +22,22 @@ export interface PersistedState<Snapshot> {
 
 function rehydrateEntities(list: Entity[]): Entity[] {
   // 공통 엔티티가 생기기 전 저장본이면 시드의 공통 엔티티를 붙인다
-  const withCommon = [...list, ...commonEntities.filter((c) => !list.some((e) => e.id === c.id))];
-  return withCommon.map((e) => {
+  // 공통 엔티티는 시드 순서(담당자 · 조직 · 첨부 · 코멘트 · 이력 · 코드값)로 뒤에 모은다
+  const own = list.filter((e) => !commonEntities.some((c) => c.id === e.id));
+  const common = commonEntities.map((c) => list.find((e) => e.id === c.id) ?? c);
+  return [...own, ...common].map((e) => {
     const seed = seedEntities.find((s) => s.id === e.id);
     // JSON을 거치면 apply 함수가 빠진다. 제안이 남아 있으면 시드의 함수를 다시 붙이고, 시드에 없으면 제안을 버린다.
     const aiSuggestion = e.aiSuggestion && seed?.aiSuggestion && seed.aiSuggestion.id === e.aiSuggestion.id ? seed.aiSuggestion : undefined;
-    // 공통 엔티티는 확정 전까지 에이전트 초안(노란 점)으로 둔다
-    const review = seed?.common && !e.review?.confirmedAt ? seed.review : e.review;
-    return { ...e, aiSuggestion, review };
+    // 공통 엔티티는 확정 전까지 에이전트 초안(노란 점)이고, 시드가 바뀌면(이름 · 항목 쪼개기 등) 시드로 갈아끼운다
+    if (seed?.common && !e.review?.confirmedAt) return { ...seed };
+    return { ...e, aiSuggestion, review: e.review };
   });
 }
 
-/** 화면 JSON(a2ui)이 생기기 전 저장본이면 시드에 있는 것(결재함)을 붙인다 */
+/** 조립 결과(a2ui)는 저장하지 않는다. 자산으로 그때그때 조립하므로 옛 저장본에 남은 건 버린다 */
 function rehydrateScreens(list: Screen[]): Screen[] {
-  return list.map((s) => (s.a2ui ? s : { ...s, a2ui: seedScreens.find((x) => x.id === s.id)?.a2ui }));
+  return list.map(({ a2ui: _a, ...s }) => s);
 }
 
 export function loadPersisted<S extends { entities: Entity[]; screens: Screen[]; identity: { name?: string; contexts?: unknown[] } }>(): PersistedState<S> | null {
@@ -45,6 +48,9 @@ export function loadPersisted<S extends { entities: Entity[]; screens: Screen[];
     if (data.schema !== 1 || !data.live || !data.saved) return null;
     data.live = { ...data.live, entities: rehydrateEntities(data.live.entities), screens: rehydrateScreens(data.live.screens ?? []) };
     data.saved = { ...data.saved, entities: rehydrateEntities(data.saved.entities), screens: rehydrateScreens(data.saved.screens ?? []) };
+    // 스킬 · 평가 없는 시나리오는 에이전트가 채운다 (live · saved 둘 다 → 저장 안 된 변경으로 안 잡힘)
+    data.live = ensureSkills(data.live as unknown as Parameters<typeof ensureSkills>[0]) as unknown as S;
+    data.saved = ensureSkills(data.saved as unknown as Parameters<typeof ensureSkills>[0]) as unknown as S;
     // 예전 저장본엔 프로젝트명이 없을 수 있다.
     for (const snap of [data.live, data.saved]) {
       // 런타임 CSS가 쓰는 토큰이 생기기 전 저장본: 시드에 있는 토큰을 이름 기준으로 채운다(값은 사용자가 고친 것 유지)

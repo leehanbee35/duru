@@ -17,13 +17,13 @@ export default function PermissionPage() {
     >
       <PageHead
         title="권한 매트릭스"
-        meta={`역할 ${permissions.length}`}
-        actions={<Button variant="primary" onClick={() => setPermissions((rows) => [...rows, { role: missing[0] ?? '', view: '', act: '', approve: '' }])}>+ 역할</Button>}
+        meta={`사용자 ${permissions.length}`}
+        actions={<Button variant="primary" onClick={() => setPermissions((rows) => [...rows, { role: missing[0] ?? '', view: '', act: '', approve: '' }])}>+ 사용자</Button>}
       />
       {missing.length > 0 && <p className="legend" style={{ marginBottom: 12 }}>베이스의 내부 역할 중 아직 행이 없는 역할: {missing.join(' · ')}. "+ 역할"로 추가합니다.</p>}
       {orphans.length > 0 && <p className="legend" style={{ marginBottom: 12 }}>베이스에 없는 역할의 행: {orphans.join(' · ')}. 베이스에서 역할을 지웠다면 이 행도 정리합니다.</p>}
       <div className="table-scroll"><table className="table">
-        <thead><tr><th className="fit">역할</th><th>볼 수 있는 것</th><th>할 수 있는 것</th><th>승인할 수 있는 것</th><th className="fit"></th></tr></thead>
+        <thead><tr><th className="fit">사용자</th><th>볼 수 있는 것</th><th>할 수 있는 것</th><th>승인할 수 있는 것</th><th className="fit"></th></tr></thead>
         <tbody>
           {permissions.map((p, i) => (
             <tr key={i}>
@@ -39,7 +39,7 @@ export default function PermissionPage() {
       <PageDetail>
         <h4>출처</h4>
         <div>[권한 체계 문서] · 수신 대기</div>
-        <h4>역할별 시나리오 수</h4>
+        <h4>사용자별 시나리오 수</h4>
         {permissions.map((p) => (
           <div key={p.role} className="kv-row">
             <span>{p.role || '(이름 없음)'}</span>

@@ -4,8 +4,11 @@
  * (PPT: "마크다운은 뒤에서 자동 생성", "MD는 구조화된 데이터로 저장")
  */
 import type { Entity, Policy, Skill, Screen, Scenario } from '../data/project';
+import { policiesOfEntity, skillsOfEntity } from '../agent/entityLinks';
 
-export function entityMarkdown(e: Entity): string {
+export function entityMarkdown(e: Entity, ctx: { scenarios: Scenario[]; skills: Skill[]; policies: Policy[] }): string {
+  const skills = skillsOfEntity(e, ctx.scenarios, ctx.skills);
+  const policies = policiesOfEntity(e, ctx.scenarios, ctx.skills, ctx.policies);
   const lines = [
     `# 엔티티 · ${e.name} (${e.id})`,
     '',
@@ -23,17 +26,14 @@ export function entityMarkdown(e: Entity): string {
     '## 표시 규칙',
     ...e.displayRules.map((r) => `- ${r}`),
     '',
-    `## 디자인 컴포넌트`,
-    `- ${e.component.name}${e.component.mismatch ? ` (불일치: ${e.component.mismatch})` : ''}`,
-    '',
     '## 참조',
-    `- 스킬: ${e.skills.join(', ') || '없음'}`,
-    `- 정책: ${e.policies.join(', ') || '없음'}`,
+    `- 스킬: ${skills.map((k) => k.id).join(', ') || '없음'}`,
+    `- 정책: ${policies.map((p) => p.id).join(', ') || '없음'}`,
   ];
   return lines.join('\n');
 }
 
-export function entityJson(e: Entity): string {
+export function entityJson(e: Entity, ctx: { scenarios: Scenario[]; skills: Skill[]; policies: Policy[] }): string {
   return JSON.stringify(
     {
       id: e.id,
@@ -41,7 +41,8 @@ export function entityJson(e: Entity): string {
       fields: e.fields,
       states: e.states.map((s) => ({ key: s.key, label: s.label, actions: s.actions, after: s.after, from: s.from })),
       displayRules: e.displayRules,
-      component: e.component.name,
+      skills: skillsOfEntity(e, ctx.scenarios, ctx.skills).map((k) => k.id),
+      policies: policiesOfEntity(e, ctx.scenarios, ctx.skills, ctx.policies).map((p) => p.id),
     },
     null,
     2,

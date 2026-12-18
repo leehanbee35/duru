@@ -53,7 +53,6 @@ export default function ScenarioMapPage() {
   const usedKeys = Array.from(new Set((linkedScreen?.a2ui?.messages ?? []).flatMap((m) => ((m as { updateComponents?: { components?: { component?: string }[] } }).updateComponents?.components ?? []).map((c) => c.component ?? '')).filter((k) => domainNames.has(k))));
   const usedCmps = usedKeys.map((k) => ({ key: k, cmp: components.find((c) => c.key === k) }));
   const missingDesign = usedCmps.filter((u) => !u.cmp).map((u) => u.key);
-  const domainCount = new Set(scenarios.map((s) => s.domain)).size;
 
   const toggleRole = (r: Role) => selected && updateScenario(selected.id, (sc) => ({ ...sc, roles: sc.roles.includes(r) ? sc.roles.filter((x) => x !== r) : [...sc.roles, r] }));
 
@@ -63,15 +62,15 @@ export default function ScenarioMapPage() {
     >
       <PageHead
         title="시나리오 맵"
-        meta={`${identity.industry} ${identity.serviceType} · ${identity.user} 관점 · 업무 영역 ${domainCount} · 시나리오 ${scenarios.length}`}
+        meta="베이스를 바탕으로 AI가 시나리오 맵을 자동 생성합니다"
         actions={
           <Button variant="primary">+ 시나리오</Button>
         }
       />
       <div className="asset-filters" style={{ marginBottom: 24 }}>
         <input className="field" placeholder="ID · 제목 · 발화 검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="검색" />
-        <select className="field select" value={role} onChange={(e) => setRole(e.target.value as Role | '전체')} aria-label="역할">
-          {ROLES.map((r) => <option key={r} value={r}>{r === '전체' ? '역할 전체' : r}</option>)}
+        <select className="field select" value={role} onChange={(e) => setRole(e.target.value as Role | '전체')} aria-label="사용자">
+          {ROLES.map((r) => <option key={r} value={r}>{r === '전체' ? '사용자 전체' : r}</option>)}
         </select>
         <select className="field select" value={domainFilter} onChange={(e) => setDomainFilter(e.target.value)} aria-label="영역">
           <option value="전체">영역 전체</option>
@@ -85,7 +84,7 @@ export default function ScenarioMapPage() {
         {filtering && <button type="button" className="link-btn" onClick={() => { setQ(''); setDomainFilter('전체'); setStatus('전체'); setRole('전체'); }}>필터 지우기</button>}
       </div>
 
-      {outside.length > 0 && <p className="legend" style={{ marginBottom: 12 }}>베이스의 업무 영역에 없는 시나리오 {outside.length}개({outside.map((s) => `${s.title}·${s.domain}`).join(', ')})는 열에 안 보입니다. 베이스에 영역을 추가하거나 시나리오 영역을 바꿔 주십시오.</p>}
+      {outside.length > 0 && <p className="legend" style={{ marginBottom: 12 }}>베이스의 업무 영역에 없는 시나리오 {outside.length}개({outside.map((s) => `${s.title}·${s.domain}`).join(', ')})는 열에 안 보입니다. 베이스에 영역을 추가하거나 시나리오 영역을 바꾸면 보입니다.</p>}
       <div className={`board${MANY ? ' many' : ''}`}>
         {shownDomains.map((d) => {
           const expanded = isOpen(d) && selected?.domain === d;
@@ -131,7 +130,7 @@ export default function ScenarioMapPage() {
                       </div>
 
                       <h4>발화 예시</h4>
-                      {selected.utterances.length === 0 && <div className="legend">아직 발화 예시가 없습니다. 고객 인터뷰에서 실제 요청 문장을 모아 주십시오.</div>}
+                      {selected.utterances.length === 0 && <div className="legend">아직 발화 예시가 없습니다. 고객 인터뷰에서 실제 요청 문장을 모아 넣습니다.</div>}
                       <ListEditor items={selected.utterances} onChange={(items) => updateScenario(selected.id, (sc) => ({ ...sc, utterances: items }))} add="발화 추가" placeholder="사용자가 실제로 하는 말" />
                     </div>
                     <div>
@@ -147,9 +146,6 @@ export default function ScenarioMapPage() {
                             ...(entity ? [{ to: `/plan/entities/${entity.id}`, label: `엔티티 · ${entity.name}` }] : []),
                             ...(selected.skillId ? [{ to: `/plan/skills/${selected.skillId}`, label: `스킬 · ${selected.skillId}`, mono: true }] : [{ to: '/plan/skills', label: '스킬 · 아직 연결되지 않음', warn: true }]),
                             { to: `/plan/evals?scenario=${selected.id}`, label: `평가 시나리오 ${selected.evalCount}개`, warn: selected.evalCount === 0 },
-                            linkedScreen
-                              ? { to: `/page/screens/${linkedScreen.id}`, label: `화면 · ${linkedScreen.title}${linkedScreen.a2ui ? '' : ' · JSON 없음'}`, warn: !linkedScreen.a2ui }
-                              : { to: '/page/screens', label: '화면 · 아직 없음', warn: true },
                           ]}
                         />
                       </div>
@@ -167,7 +163,7 @@ export default function ScenarioMapPage() {
                         <span className="lbl">빌드</span>
                         <LinkList
                           items={[
-                            { to: '/publish', label: linkedScreen?.a2ui ? `패키지에 포함 (${linkedScreen.id})` : '화면 JSON 없어 패키지에 안 들어감', warn: !linkedScreen?.a2ui },
+                            { to: '/publish', label: linkedScreen ? `패키지에 포함 (${linkedScreen.id})` : '조립할 자리 없음 · 베이스에 영역을 저장하면 생깁니다', warn: !linkedScreen },
                           ]}
                         />
                       </div>

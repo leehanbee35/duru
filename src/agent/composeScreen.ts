@@ -8,11 +8,14 @@
  * 어느 쪽인지는 화면 제목과 영역 구성(sections)으로 정하고, 항목 · 상태 · 예시 값은 엔티티(와 영역 지식)에서 꺼낸다.
  */
 import type { Entity, EntityField, Policy, Scenario, Screen, ScreenA2ui, Skill } from '../data/project';
-import { buildInboxMessages, SAMPLE_APPROVALS } from '../a2ui/messages';
+import { buildInboxMessages, type ApprovalItem } from '../a2ui/messages';
 import { CATALOG_ID } from '../a2ui/catalog';
 import { knowledgeFor } from './domainKnowledge';
+import { policiesOfEntity, skillsOfEntity } from './entityLinks';
 
 export interface ComposeContext { entities: Entity[]; skills: Skill[]; scenarios: Scenario[]; policies: Policy[] }
+/** 누가 무엇을 물었나. 같은 자리라도 발화 · 역할 · 조건에 따라 다른 화면이 나온다 */
+export interface ComposeIntent { role?: string; utterance?: string; condition?: string }
 
 const NAMES = ['김민수', '이서연', '박지훈', '최유진', '정하늘'];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -69,17 +72,87 @@ function kindOf(screen: Screen, sectionText: string): Kind {
   return 'list';
 }
 
-export function composeScreen(screen: Screen, ctx: ComposeContext): ScreenA2ui {
+/** 정책 조건의 값에서 숫자만 꺼낸다: "10,000,000원" → 10000000, "2일" → 2 */
+const numberIn = (v: string): number | undefined => { const n = Number(v.replace(/[^0-9.]/g, '')); return Number.isFinite(n) && v.search(/[0-9]/) >= 0 ? n : undefined; };
+
+/**
+ * 결재함 조립. 샘플 데이터를 쓰지 않고 엔티티 항목으로 예시 행을 만든다.
+ * - 제목 · 요청자 · 마감일 · 상태: 엔티티 항목과 상태 목록
+ * - 재무 검토 기준 금액: 금액 항목을 조건으로 쓰는 정책("초과")
+ * - 마감 임박 일수: 마감일 항목을 조건으로 쓰는 정책("이내")
+ * - 승인 · 반려 · 회수 가능 여부: 첫 상태의 액션에 적힌 역할
+ */
+function composeApprovalInbox(screen: Screen, entity: Entity, policies: Policy[], surfaceId: string, intent: ComposeIntent) {
+  const knowledge = knowledgeFor(entity.name);
+  const fields = entity.fields;
+  const titleField = fields.find((f) => f.id === knowledge?.titleField) ?? fields.find((f) => f.id === 'title' || /제목|이름|명$/.test(f.label)) ?? fields[0];
+  const moneyField = fields.find((f) => isMoney(f.type, f.label));
+  const ownerField = fields.find((f) => f !== titleField && isUser(f));
+  const dateField = fields.find((f) => isDate(f.type.toLowerCase()));
+  const role = intent.role ?? screen.roles[0] ?? '승인권자';
+  const states = entity.states.length ? entity.states : [{ key: 'pending', label: '대기', actions: [], after: '' }];
+  const first = states[0];
+  const financePolicy = moneyField ? policies.find((p) => p.condition.field === moneyField.label && /초과|이상/.test(p.condition.op)) : undefined;
+  const duePolicy = dateField ? policies.find((p) => p.condition.field === dateField.label && /이내|전/.test(p.condition.op)) : undefined;
+  const threshold = (financePolicy && numberIn(financePolicy.condition.value)) || 10_000_000;
+  const dueSoonDays = (duePolicy && numberIn(duePolicy.condition.value)) || 2;
+  const canDecide = first.actions.some((a) => a.role === role && /승인|반려|결정|처리/.test(a.label));
+  const canWithdraw = first.actions.some((a) => a.role === role && /회수|취소|철회/.test(a.label));
+  /* 예시 행 6건: 금액은 정책 기준 금액에 비례해서 재무 검토 대상이 1~2건 생기게, 마감은 오늘부터 며칠 뒤로 */
+  const ratio = [0.048, 1.5, 0.23, 0.1, 1.2, 0.035];
+  const dueOffsets = [1, 2, 5, 8, 12, 20];
+  const owners = [0, 1, 2, 3, 4, 0]; // 마지막 건은 첫 요청자가 또 올린 것 → "내가 올린 결재"가 2건
+  /* 정책 예외("예산 코드 F-로 시작")가 있으면 고액 건 하나에 그 코드를 붙여 예외가 보이게 */
+  const exceptPrefix = financePolicy?.exception?.match(/([A-Z]+)-로 시작/)?.[1];
+  const all: ApprovalItem[] = ratio.map((r, i) => ({
+    id: `${entity.id.replace('ENT-', '')}-${1041 + i}`,
+    title: titleField ? sampleValue(titleField, i, entity) : `${entity.name} 예시 ${i + 1}`,
+    amount: Math.round((threshold * r) / 10_000) * 10_000,
+    requester: ownerField ? sampleValue(ownerField, owners[i], entity) : NAMES[owners[i] % NAMES.length],
+    dueDate: dateField ? plusDays(dueOffsets[i]) : undefined,
+    status: first.label,
+    budgetCode: exceptPrefix && i === 4 ? `${exceptPrefix}-2026-11` : undefined,
+  }));
+  /* 발화 · 조건에 맞춰 행을 고른다: 0건 → 빈 화면, 마감 → 마감 임박만, 재무 검토 → 기준 초과만, 내가 올린 → 내 것만 */
+  const utt = intent.utterance ?? '';
+  const cond = intent.condition ?? '';
+  const isFinance = (it: ApprovalItem) => it.amount > threshold && !(it.budgetCode ?? '').startsWith(`${exceptPrefix ?? 'F'}-`);
+  const items: ApprovalItem[] = /0건|없음/.test(cond) ? []
+    : /재무 검토/.test(utt) ? all.filter(isFinance)
+    : /마감|오늘/.test(utt) ? all.filter((_, i) => dueOffsets[i] <= dueSoonDays)
+    : /내가 올린|내 결재|내가 상신|어디까지/.test(utt) || role === '요청자' ? all.filter((it) => it.requester === all[0].requester)
+    : all;
+  /* 요약 숫자 라벨은 짧아야 한다: 정책 제목의 마지막 두 어절("고액 결재 재무 검토" → "재무 검토") */
+  const shortTitle = (p: Policy | undefined, fallback: string) => (p ? p.title.replace(/\s*(알림|안내|정책)$/, '').trim().split(/\s+/).slice(-2).join(' ') || fallback : fallback);
+  return buildInboxMessages({
+    surfaceId, role, items,
+    financeThreshold: threshold, dueSoonDays, today: today(),
+    labels: {
+      entity: entity.name,
+      pending: `${first.label === '대기' ? '승인 ' : ''}${first.label}`,
+      dueSoon: dateField ? `${dateField.label.replace(/일$/, '')} ${dueSoonDays}일 이내` : `${dueSoonDays}일 이내`,
+      finance: financePolicy ? `${shortTitle(financePolicy, '재무 검토')} 필요` : '재무 검토 필요',
+    },
+    pendingStatus: first.label,
+    statusOptions: [...states.slice(0, 4).map((st) => ({ label: st.label, value: st.key })), { label: '전체', value: 'all' }],
+    canDecide, canWithdraw,
+  });
+}
+
+export function composeScreen(screen: Screen, ctx: ComposeContext, intent: ComposeIntent = {}): ScreenA2ui {
   const entity = ctx.entities.find((e) => screen.entities.includes(e.name)) ?? ctx.entities.find((e) => e.name === screen.menu);
   const scenario = ctx.scenarios.find((s) => s.domain === screen.menu && s.utterances.length > 0);
-  const skill = ctx.skills.find((s) => s.scenarioId === scenario?.id) ?? ctx.skills.find((s) => entity?.skills.includes(s.id));
-  const policies = ctx.policies.filter((p) => screen.policies.includes(p.id) || entity?.policies.includes(p.id));
+  const entitySkills = entity ? skillsOfEntity(entity, ctx.scenarios, ctx.skills) : [];
+  const skill = ctx.skills.find((s) => s.scenarioId === scenario?.id) ?? entitySkills[0];
+  const entityPolicyIds = new Set(entity ? policiesOfEntity(entity, ctx.scenarios, ctx.skills, ctx.policies).map((p) => p.id) : []);
+  const policies = ctx.policies.filter((p) => screen.policies.includes(p.id) || entityPolicyIds.has(p.id));
   const knowledge = entity ? knowledgeFor(entity.name) : undefined;
   const basis = [
     `화면 정의 ${screen.title} · 영역 ${screen.sections.length}개 · 이벤트 ${screen.events.length}개`,
     entity ? `엔티티 ${entity.name} · 항목 ${entity.fields.length}개 · 상태 ${entity.states.length}개` : '엔티티 없음 · 공통 패턴으로',
     skill ? `스킬 ${skill.id} · 절차 ${skill.steps.length}단계` : '스킬 없음 · 조회만',
     ...policies.map((p) => `정책 ${p.id} · ${p.title}`),
+    ...(intent.utterance ? [`발화 "${intent.utterance}" · 역할 ${intent.role ?? screen.roles[0] ?? '—'}${intent.condition ? ` · 조건 ${intent.condition}` : ''}`] : []),
   ];
   const surfaceId = `screen-${screen.id}`;
   const sectionText = screen.sections.map((s) => `${s.name} ${s.component} ${s.desc}`).join(' ');
@@ -92,9 +165,9 @@ export function composeScreen(screen: Screen, ctx: ComposeContext): ScreenA2ui {
     by: '에이전트', at: today(), basis,
   });
 
-  // 결재함: 결재 전용 컴포넌트(ApprovalCard)와 샘플 결재로
-  if (entity?.id === 'ENT-APPROVAL' && /ApprovalCard/.test(sectionText)) {
-    return { messages: buildInboxMessages({ surfaceId, role: screen.roles[0] ?? '승인권자', items: SAMPLE_APPROVALS }), by: '에이전트', at: today(), basis };
+  /* ── 결재함: 결재 전용 컴포넌트(ApprovalCard) 목록. 항목 · 상태 · 역할별 행동은 엔티티에서, 기준 금액 · 마감 일수는 정책에서 읽는다 ── */
+  if (entity && /ApprovalCard/.test(sectionText)) {
+    return { messages: composeApprovalInbox(screen, entity, policies, surfaceId, intent), by: '에이전트', at: today(), basis };
   }
 
   const name = entity?.name ?? screen.menu;

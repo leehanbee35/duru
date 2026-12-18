@@ -1,11 +1,17 @@
 // 프로젝트 샘플 데이터. PPT 1차 화면에 들어 있던 내용을 그대로 구조화했다.
 // 실제 서비스에서는 공통 원본 저장소(API)에서 내려온다.
-import { buildInboxMessages, SAMPLE_APPROVALS } from '../a2ui/messages';
 
 export type AgreeStatus = '합의됨' | '검토 중' | '초안';
 
 /** 누가 썼고 확정됐는지. 노랑(에이전트 초안) · 파랑(담당자 작성) · 초록(확정) 점의 근거. */
 export interface Review { origin: 'agent' | 'human'; confirmedBy?: string; confirmedAt?: string }
+
+/** 지금 시각을 로컬 기준 'YYYY-MM-DD HH:mm' 으로. (toISOString 은 UTC 라 한국에선 날짜가 어긋난다) */
+export function stampNow(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 export type ReviewDot = 'agent' | 'human' | 'confirmed';
 export function reviewDot(r?: Review): ReviewDot {
   if (r?.confirmedAt) return 'confirmed';
@@ -56,9 +62,6 @@ export interface Entity {
   states: EntityState[];
   displayRules: string[];
   history: { version: string; note: string; date: string }[];
-  component: { name: string; mismatch?: string };
-  skills: string[];
-  policies: string[];
   customerComment?: string;
   aiSuggestion?: { id: string; source: string; message: string; apply: () => Partial<Entity> };
   /** 업무 영역에 속하지 않고 모든 영역이 같이 쓰는 엔티티 (사용자 · 첨부 · 이력 · 코드값) */
@@ -341,7 +344,7 @@ export const IDENTITY_FIELDS: { key: keyof Identity; label: string; list?: boole
   { key: 'serviceType', label: '서비스 성격', effect: '업무 처리가 목적. 홍보 · 마케팅 화면은 만들지 않는다', where: [{ to: '/plan/scenarios', label: '시나리오 맵' }, { to: '/page/screens', label: '화면 정의' }] },
   { key: 'user', label: '사용자', effect: '모든 발화 예시와 화면은 이 사용자 관점. 내부 용어를 그대로 노출하지 않는다', where: [{ to: '/plan/scenarios', label: '시나리오 맵 · 발화' }, { to: '/plan/evals', label: '평가 시나리오' }] },
   { key: 'roles', label: '내부 역할', list: true, effect: '권한 매트릭스의 행, 시나리오 맵 역할 필터, 유저 플로우의 역할 선택지', where: [{ to: '/plan/permissions', label: '권한 매트릭스' }, { to: '/plan/scenarios', label: '시나리오 맵' }, { to: '/page/flows', label: '유저 플로우' }] },
-  { key: 'domains', label: '핵심 업무 영역', list: true, effect: '시나리오 맵의 열, 사이트맵과 화면 정의의 메뉴', where: [{ to: '/plan/scenarios', label: '시나리오 맵' }, { to: '/page/sitemap', label: 'IA · 사이트맵' }, { to: '/page/screens', label: '화면 정의' }] },
+  { key: 'domains', label: '핵심 업무 영역', list: true, effect: '시나리오 맵의 열, 엔티티 · 정책 · 스킬 목록의 영역 탭', where: [{ to: '/plan/scenarios', label: '시나리오 맵' }, { to: '/page/sitemap', label: 'IA · 사이트맵' }, { to: '/page/screens', label: '화면 정의' }] },
   { key: 'channel', label: '채널', effect: '기준 해상도 1440 / 390, 터치 크기 규칙', where: [{ to: '/design', label: '디자인 · 베이스' }] },
   { key: 'locale', label: '언어 · 지역', effect: '날짜 · 통화 형식(원, YYYY-MM-DD), 존댓말 톤', where: [{ to: '/design', label: '디자인 · 베이스' }, { to: '/plan/evals', label: '평가 시나리오' }] },
   { key: 'tone', label: '톤 · 문체', effect: '모든 화면 문구와 에이전트 안내문의 말투', where: [{ to: '/plan/skills', label: '업무 스킬' }, { to: '/plan/evals', label: '평가 시나리오' }] },
@@ -383,9 +386,6 @@ export const entities: Entity[] = [
       { version: 'v0.2', note: '상태 "회수" 추가 · 요청자 행동 정의', date: '2026-12-03' },
       { version: 'v0.1', note: '고객 화면설계서에서 항목 4개 추출', date: '2026-11-28' },
     ],
-    component: { name: 'ApprovalCard', mismatch: "Variant에 '회수' 없음" },
-    skills: ['approval-status-summary', 'approval-decision'],
-    policies: ['POL-APPROVAL-001', 'POL-APPROVAL-004'],
     customerComment: '[고객 담당자] 회수 후 재상신 시 기존 결재선을 유지해야 해요.',
     aiSuggestion: {
       id: 'sug-hold',
@@ -400,7 +400,7 @@ export const entities: Entity[] = [
     status: '검토 중',
     fields: [
       { id: 'name', label: '이름', type: '텍스트', required: true, rule: '마스킹: 가운데 글자' },
-      { id: 'customerNo', label: '고객번호', type: '코드', required: true, rule: '10자리' },
+      { id: 'customerNo', label: '고객번호', type: '코드', required: false, rule: '시스템 자동 부여 · 10자리' },
       { id: 'contractCount', label: '보유 계약 수', type: '숫자', required: false, rule: '0 이상' },
       { id: 'lastContact', label: '최근 상담일', type: '날짜', required: false, rule: '없으면 "상담 이력 없음"' },
     ],
@@ -410,16 +410,13 @@ export const entities: Entity[] = [
     ],
     displayRules: ['개인정보 항목은 마스킹 규칙 우선', '민원 이력이 있으면 요약 상단에 배지'],
     history: [{ version: 'v0.1', note: '고객 데이터 사전에서 추출', date: '2026-12-01' }],
-    component: { name: 'CustomerSummaryCard' },
-    skills: ['customer-summary'],
-    policies: [],
   },
   {
     id: 'ENT-CONTRACT',
     name: '계약',
     status: '초안',
     fields: [
-      { id: 'contractNo', label: '증권번호', type: '코드', required: true, rule: '12자리' },
+      { id: 'contractNo', label: '증권번호', type: '코드', required: false, rule: '시스템 자동 부여 · 12자리' },
       { id: 'product', label: '상품', type: '텍스트', required: true, rule: '상품 코드표 참조' },
       { id: 'premium', label: '보험료', type: '원', required: true, rule: '천 단위 쉼표' },
       { id: 'expiry', label: '만기일', type: '날짜', required: true, rule: '만기 30일 이내 강조' },
@@ -431,41 +428,57 @@ export const entities: Entity[] = [
     ],
     displayRules: ['만기 30일 이내는 "만기 임박" 배지', '납입 연체는 금액과 함께 경고 색'],
     history: [{ version: 'v0.1', note: '초안 생성', date: '2026-12-08' }],
-    component: { name: 'ContractCard' },
-    skills: ['contract-status'],
-    policies: [],
   },
 ];
 
 /** 공통 엔티티: 영역과 무관하게 모든 화면이 같이 쓴다. 에이전트 초안으로 들어오고 확정해야 초록이 된다. */
-const COMMON_NOTE = '에이전트 초안 · 모든 영역이 같이 쓰는 공통 엔티티. 베이스의 사용자 · 톤 · 언어 기준';
+const COMMON_NOTE = '에이전트 초안 · 모든 영역이 같이 쓰는 공통 엔티티. 베이스의 역할 · 톤 · 언어 기준';
 export const commonEntities: Entity[] = [
   {
-    id: 'ENT-USER', name: '사용자 · 조직', status: '초안', common: true,
+    id: 'ENT-USER', name: '담당자', status: '초안', common: true,
     fields: [
-      { id: 'userId', label: '사용자 ID', type: '코드', required: true, rule: '시스템 채번 · 화면 비노출' },
-      { id: 'name', label: '이름', type: '텍스트', required: true, rule: '고객 화면엔 이름만, 소속은 숨김' },
+      { id: 'userId', label: '사번', type: '코드', required: false, rule: '시스템 자동 부여 · 입력 없음 · 화면 비노출' },
+      { id: 'name', label: '이름', type: '텍스트', required: true, rule: '예: 김민수 · 고객 화면엔 이름만' },
       { id: 'role', label: '내부 역할', type: '상태', required: true, rule: '승인권자 · 요청자 · 재무팀 (베이스 내부 역할)' },
-      { id: 'org', label: '소속', type: '텍스트', required: false, rule: '부서명 · 코드값은 노출하지 않음' },
-      { id: 'delegate', label: '대리인', type: '사람', required: false, rule: '기간 포함 · 만료 시 자동 해제' },
+      { id: 'orgId', label: '소속', type: '선택', required: true, rule: '조직에서 선택 · 화면엔 조직명만 (예: 영업1팀)' },
+      { id: 'delegate', label: '대리인', type: '사람', required: false, rule: '기간 포함 · 만료되면 자동 해제' },
+      { id: 'contact', label: '연락처', type: '텍스트', required: false, rule: '내선 · 기본 숨김, 누르면 표시' },
     ],
     states: [
-      { key: 'active', label: '활성', actions: [{ label: '대리 지정', role: '승인권자' }], after: '' },
-      { key: 'away', label: '부재', actions: [], after: '대리인에게 권한 위임', from: 'active' },
-      { key: 'inactive', label: '비활성', actions: [], after: '행동 없음 · 이력만', from: 'active' },
+      { key: 'active', label: '재직', actions: [{ label: '대리 지정', role: '승인권자' }], after: '' },
+      { key: 'away', label: '부재', actions: [{ label: '복귀', role: '승인권자' }], after: '대리인에게 권한 위임 · 이름 옆에 "부재"', from: 'active' },
+      { key: 'inactive', label: '퇴직', actions: [], after: '행동 없음 · 이력에만 남음', from: 'active' },
     ],
-    displayRules: ['항상 "이름 · 역할"만 표시, 부서 코드 · 사번은 노출하지 않음', '부재 중이면 대리인을 함께 표시'],
+    displayRules: ['"이름 · 소속" 형태로 표시 (예: 김민수 · 영업1팀), 사번 · 연락처는 기본 숨김', '부재 중이면 "김민수 · 부재 · 대리 박지연"', '퇴직자는 회색 글씨 + "(퇴직)"'],
     history: [{ version: 'v0.4', note: COMMON_NOTE, date: '2026-12-16' }],
-    component: { name: 'FieldList' }, skills: [], policies: [], review: { origin: 'agent' },
+    review: { origin: 'agent' },
+  },
+  {
+    id: 'ENT-ORG', name: '조직', status: '초안', common: true,
+    fields: [
+      { id: 'orgId', label: '조직 코드', type: '코드', required: false, rule: '시스템 자동 부여 · 입력 없음 · 화면 비노출' },
+      { id: 'name', label: '조직명', type: '텍스트', required: true, rule: '예: 영업1팀 · 약어 금지 (영1팀 ✕)' },
+      { id: 'level', label: '단계', type: '상태', required: true, rule: '본부 · 부 · 팀' },
+      { id: 'parentId', label: '상위 조직', type: '선택', required: false, rule: '조직에서 선택 · 예: 영업1팀 → 영업부 → 영업본부' },
+      { id: 'head', label: '조직장', type: '사람', required: false, rule: '담당자 엔티티 참조' },
+    ],
+    states: [
+      { key: 'active', label: '운영', actions: [], after: '' },
+      { key: 'merged', label: '통합됨', actions: [], after: '새 조직으로 안내 · 기존 건은 "(구) 영업1팀"', from: 'active' },
+      { key: 'closed', label: '폐지', actions: [], after: '선택지에서 숨김 · 이력에만', from: 'active' },
+    ],
+    displayRules: ['팀 단위까지만 표시, 본부 · 부는 필요할 때만 (예: 영업본부 > 영업부 > 영업1팀)', '통합 · 폐지된 조직은 "(구) 영업1팀"', '조직 선택지는 트리 대신 검색 (조직이 수십 개)'],
+    history: [{ version: 'v0.4', note: COMMON_NOTE, date: '2026-12-16' }],
+    review: { origin: 'agent' },
   },
   {
     id: 'ENT-ATTACHMENT', name: '첨부 파일', status: '초안', common: true,
     fields: [
-      { id: 'fileName', label: '파일명', type: '텍스트', required: true, rule: '확장자 포함 · 40자 넘으면 말줄임' },
-      { id: 'size', label: '크기', type: '숫자', required: true, rule: 'KB · MB 단위 자동' },
-      { id: 'mime', label: '종류', type: '코드', required: true, rule: '아이콘으로 표시 (PDF · 이미지 · 문서)' },
-      { id: 'uploadedBy', label: '올린 사람', type: '사람', required: true, rule: '사용자 엔티티 참조' },
-      { id: 'uploadedAt', label: '올린 시각', type: '일시', required: true, rule: 'YYYY-MM-DD HH:mm' },
+      { id: 'fileName', label: '파일명', type: '텍스트', required: true, rule: '예: 견적서_2026-12.pdf · 40자 넘으면 말줄임' },
+      { id: 'size', label: '크기', type: '숫자', required: false, rule: '파일에서 자동 계산 · 입력 없음 · KB · MB 단위 (예: 2.4 MB)' },
+      { id: 'mime', label: '종류', type: '코드', required: false, rule: '파일에서 자동 판별 · 입력 없음 · 아이콘으로 표시 (PDF · 이미지 · 문서)' },
+      { id: 'uploadedBy', label: '올린 사람', type: '사람', required: false, rule: '로그인 사용자 자동 · 입력 없음 · 담당자 참조' },
+      { id: 'uploadedAt', label: '올린 시각', type: '일시', required: false, rule: '시스템 자동 기록 · YYYY-MM-DD HH:mm' },
     ],
     states: [
       { key: 'uploading', label: '올리는 중', actions: [{ label: '취소', role: '요청자' }], after: '' },
@@ -474,31 +487,50 @@ export const commonEntities: Entity[] = [
     ],
     displayRules: ['10MB 초과는 올리기 전에 안내', '이미지는 썸네일, 그 외는 아이콘 + 파일명'],
     history: [{ version: 'v0.4', note: COMMON_NOTE, date: '2026-12-16' }],
-    component: { name: 'RecordCard' }, skills: [], policies: [], review: { origin: 'agent' },
+    review: { origin: 'agent' },
   },
   {
-    id: 'ENT-COMMENT', name: '코멘트 · 이력', status: '초안', common: true,
+    id: 'ENT-COMMENT', name: '코멘트', status: '초안', common: true,
     fields: [
-      { id: 'kind', label: '종류', type: '상태', required: true, rule: '코멘트 · 상태 변경 · 시스템' },
-      { id: 'author', label: '작성자', type: '사람', required: true, rule: '시스템 이벤트는 "시스템"' },
-      { id: 'body', label: '내용', type: '텍스트', required: true, rule: '500자 · 줄바꿈 유지' },
-      { id: 'at', label: '시각', type: '일시', required: true, rule: '오늘은 "HH:mm", 그 외 "MM-DD HH:mm"' },
-      { id: 'target', label: '대상', type: '코드', required: true, rule: '어느 엔티티의 어느 건인지' },
+      { id: 'author', label: '작성자', type: '사람', required: false, rule: '로그인 사용자 자동 · 입력 없음 · 내 글엔 "나" 표시' },
+      { id: 'body', label: '내용', type: '텍스트', required: true, rule: '500자 · 줄바꿈 유지 (예: "금액 재확인 부탁드립니다")' },
+      { id: 'mentions', label: '언급', type: '사람', required: false, rule: '@이름 · 언급된 사람에게 알림' },
+      { id: 'at', label: '작성 시각', type: '일시', required: false, rule: '시스템 자동 기록 · 오늘은 "14:32", 그 외 "12-17 14:32"' },
+      { id: 'target', label: '대상', type: '코드', required: false, rule: '화면에서 자동 연결 · 입력 없음 (예: 결재 APV-1024)' },
     ],
     states: [
       { key: 'posted', label: '등록', actions: [{ label: '수정', role: '요청자' }, { label: '삭제', role: '요청자' }], after: '' },
-      { key: 'edited', label: '수정됨', actions: [], after: '"수정됨" 표시', from: 'posted' },
+      { key: 'edited', label: '수정됨', actions: [{ label: '삭제', role: '요청자' }], after: '"수정됨" 꼬리표', from: 'posted' },
+      { key: 'deleted', label: '삭제됨', actions: [], after: '자리는 남기고 "삭제된 코멘트입니다"', from: 'posted' },
     ],
-    displayRules: ['최근순 · 상태 변경은 한 줄 요약, 코멘트는 말풍선', '내 코멘트만 수정 · 삭제 가능'],
+    displayRules: ['말풍선 · 최근 것이 아래 · 작성자와 시각을 한 줄로', '내 코멘트만 수정 · 삭제 가능', '처리 이력과 같은 타임라인에 섞되 코멘트는 말풍선, 이력은 한 줄'],
     history: [{ version: 'v0.4', note: COMMON_NOTE, date: '2026-12-16' }],
-    component: { name: 'RecordCard' }, skills: [], policies: [], review: { origin: 'agent' },
+    review: { origin: 'agent' },
+  },
+  {
+    id: 'ENT-HISTORY', name: '처리 이력', status: '초안', common: true,
+    fields: [
+      { id: 'kind', label: '종류', type: '상태', required: false, rule: '시스템 자동 분류 · 상태 변경 · 항목 수정 · 시스템' },
+      { id: 'actor', label: '처리자', type: '사람', required: false, rule: '시스템 자동 기록 · 자동 처리는 "시스템"' },
+      { id: 'before', label: '변경 전', type: '텍스트', required: false, rule: '시스템 자동 기록 · 예: 대기' },
+      { id: 'after', label: '변경 후', type: '텍스트', required: false, rule: '시스템 자동 기록 · 예: 승인' },
+      { id: 'at', label: '시각', type: '일시', required: false, rule: '시스템 자동 기록 · YYYY-MM-DD HH:mm' },
+      { id: 'target', label: '대상', type: '코드', required: false, rule: '화면에서 자동 연결 · 입력 없음 (예: 결재 APV-1024)' },
+    ],
+    states: [
+      { key: 'recorded', label: '기록됨', actions: [{ label: '되돌리기', role: '승인권자' }], after: '수정 · 삭제 불가' },
+      { key: 'reverted', label: '되돌림', actions: [], after: '되돌린 것도 새 이력으로 남음', from: 'recorded' },
+    ],
+    displayRules: ['한 줄 요약 (예: "대기 → 승인 · 김민수 · 12-17 14:32")', '코멘트보다 작은 글씨 · 회색', '오래된 이력은 접고 "이전 이력 12개 더 보기"'],
+    history: [{ version: 'v0.4', note: COMMON_NOTE, date: '2026-12-16' }],
+    review: { origin: 'agent' },
   },
   {
     id: 'ENT-CODE', name: '코드값', status: '초안', common: true,
     fields: [
-      { id: 'group', label: '코드 그룹', type: '코드', required: true, rule: '상품 · 부서 · 사유 등' },
-      { id: 'code', label: '코드', type: '코드', required: true, rule: '화면 비노출 · 라벨만' },
-      { id: 'label', label: '라벨', type: '텍스트', required: true, rule: '존댓말 톤 · 내부 약어 금지' },
+      { id: 'group', label: '코드 그룹', type: '선택', required: true, rule: '예: 상품 · 부서 · 반려 사유' },
+      { id: 'code', label: '코드', type: '코드', required: false, rule: '시스템 자동 부여 · 입력 없음 · 화면 비노출' },
+      { id: 'label', label: '라벨', type: '텍스트', required: true, rule: '예: "서류 미비" · 내부 약어 금지' },
       { id: 'order', label: '순서', type: '숫자', required: false, rule: '없으면 가나다순' },
       { id: 'active', label: '사용 여부', type: '상태', required: true, rule: '미사용은 선택지에서 숨김' },
     ],
@@ -508,7 +540,7 @@ export const commonEntities: Entity[] = [
     ],
     displayRules: ['화면엔 라벨만, 코드는 절대 노출하지 않음', '선택지가 7개 넘으면 검색 가능한 선택기'],
     history: [{ version: 'v0.4', note: COMMON_NOTE, date: '2026-12-16' }],
-    component: { name: 'FilterBar' }, skills: [], policies: [], review: { origin: 'agent' },
+    review: { origin: 'agent' },
   },
 ];
 entities.push(...commonEntities);
@@ -766,10 +798,4 @@ const CONFIRMED: Review = { origin: 'human', confirmedBy: '기획 PL 이민호',
 for (const s of scenarios) s.review = s.status === '합의됨' ? CONFIRMED : { origin: 'human' };
 for (const e of entities) if (!e.review) e.review = e.id === 'ENT-APPROVAL' ? CONFIRMED : { origin: 'human' };
 for (const s of screens) s.review = s.status === 'done' ? CONFIRMED : { origin: 'human' };
-// 결재함은 에이전트가 이미 써서 확정까지 끝난 화면 예시. 나머지는 "AI로 화면 만들기"로 만든다.
-screens[0].a2ui = {
-  messages: buildInboxMessages({ surfaceId: 'screen-SCR-APV-001', role: '승인권자', items: SAMPLE_APPROVALS }),
-  by: '에이전트', at: '2026-12-11',
-  basis: ['엔티티 결재 · 항목 7개 · 표시 규칙 3개', '스킬 approval-status-summary · 절차 4단계', '정책 POL-APPROVAL-001 · 재무 검토 기준', '권한 승인권자 · 승인 · 반려 · 대리 지정'],
-};
 for (const s of skills) s.review = s.evalCount > 0 ? CONFIRMED : { origin: 'human' };

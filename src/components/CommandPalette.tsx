@@ -20,13 +20,11 @@ export function CommandPalette() {
   const all = useMemo<Hit[]>(() => [
     { kind: '섹션', id: 'base', title: '베이스', to: '/plan/base' },
     { kind: '섹션', id: 'scenarios', title: '시나리오 맵', to: '/plan/scenarios' },
-    { kind: '섹션', id: 'entities', title: '엔티티 (업무 대상)', to: '/plan/entities' },
+    { kind: '섹션', id: 'entities', title: '엔티티', to: '/plan/entities' },
     { kind: '섹션', id: 'policies', title: '정책 카드', to: '/plan/policies' },
     { kind: '섹션', id: 'permissions', title: '권한 매트릭스', to: '/plan/permissions' },
     { kind: '섹션', id: 'skills', title: '업무 스킬', to: '/plan/skills' },
     { kind: '섹션', id: 'evals', title: '평가 시나리오', to: '/plan/evals' },
-    { kind: '섹션', id: 'sitemap', title: 'IA · 사이트맵', to: '/page/sitemap' },
-    { kind: '섹션', id: 'screens', title: '화면 정의', to: '/page/screens' },
     { kind: '섹션', id: 'design', title: '디자인 · 토큰', to: '/design?tab=토큰' },
     { kind: '섹션', id: 'design-components', title: '디자인 · 컴포넌트', to: '/design?tab=컴포넌트' },
     { kind: '섹션', id: 'publish', title: '빌드 · 점검', to: '/publish' },
@@ -35,9 +33,8 @@ export function CommandPalette() {
     ...entities.map((x) => ({ kind: '엔티티', id: x.id, title: x.name, sub: x.common ? '공통' : undefined, to: `/plan/entities/${x.id}`, review: x.review })),
     ...policies.map((x) => ({ kind: '정책', id: x.id, title: x.title, sub: x.owner, to: `/plan/policies/${x.id}`, review: x.review })),
     ...skills.map((x) => ({ kind: '스킬', id: x.id, title: x.id, sub: scenarios.find((sc) => sc.id === x.scenarioId)?.title, to: `/plan/skills/${x.id}`, review: x.review })),
-    ...screens.map((x) => ({ kind: '화면', id: x.id, title: x.title, sub: x.menu, to: `/page/screens/${x.id}`, review: x.review })),
     ...components.map((x) => ({ kind: '컴포넌트', id: x.id, title: x.name, sub: x.key, to: `/design?tab=컴포넌트&cmp=${x.id}` })),
-  ], [scenarios, entities, policies, skills, screens, components]);
+  ], [scenarios, entities, policies, skills, components]);
 
   const hits = useMemo(() => {
     const needle = q.trim().toLowerCase();

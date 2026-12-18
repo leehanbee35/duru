@@ -1,4 +1,7 @@
+import { useEffect, useMemo } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
+import { PREVIEW_CASES } from '../../a2ui/messages';
+import { LivePreview } from '../../components/LivePreview';
 import { TaskPlanSide, Workspace } from '../../components/Layout';
 import { AiPanel, ConfirmControl, Field, FieldArea, FieldSelect, LinkList, PageDetail, PageHead, SectionHead } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
@@ -7,14 +10,24 @@ import { AssetList, DetailNav, reviewStatus } from '../../components/AssetList';
 
 export default function PolicyPage() {
   const { id } = useParams();
-  const { policies, entities, identity, updatePolicyApply, updatePolicy, confirmItem } = useProject();
+  const { policies, entities, identity, skills, scenarios, evals, setPreviewCase, updatePolicyApply, updatePolicy, confirmItem } = useProject();
+  /* 우측 미리보기: 이 정책을 참조하는 스킬의 시나리오 발화. 정책의 적용 방식(에이전트 안내)을 바꾸면 안내 줄이 바로 생기고 없어진다 */
+  const previewId = useMemo(() => {
+    const p = policies.find((x) => x.id === id);
+    if (!p) return null;
+    const skill = skills.find((k) => p.skills.includes(k.id) || k.policies.includes(p.id));
+    const sid = skill?.scenarioId;
+    if (!sid) return null;
+    return evals.find((e) => e.scenarioId === sid && PREVIEW_CASES.some((c) => c.id === e.id))?.id ?? evals.find((e) => e.scenarioId === sid)?.id ?? sid;
+  }, [id, policies, skills, evals]);
+  useEffect(() => { if (id) setPreviewCase(previewId); }, [id, previewId, setPreviewCase]);
   /* 정책의 영역: ID 가운데 토막(POL-APPROVAL-001 → ENT-APPROVAL)의 엔티티 이름 */
   const groupOf = (p: Policy) => entities.find((e) => e.id === `ENT-${p.id.split('-')[1]}`)?.name ?? '기타';
 
   if (!id) {
     return (
-      <Workspace side={<TaskPlanSide />}>
-        <PageHead title="정책 카드" meta={`${policies.length}개 · 조건 → 행동 · 예외 · 적용 방식. 스킬과 화면이 참조하는 규칙`} />
+      <Workspace side={<TaskPlanSide />} aside={<LivePreview empty={{ title: '항목을 고르면 그 화면이 여기 뜹니다' }} />}>
+        <PageHead title="정책 카드" meta={`정책 카드 ${policies.length}`} />
         <AssetList
           storageKey="policies"
           groupOrder={identity.domains}
@@ -33,6 +46,7 @@ export default function PolicyPage() {
   return (
     <Workspace
       side={<TaskPlanSide />}
+      aside={<LivePreview empty={{ title: '이 정책을 참조하는 스킬이 없어 보여줄 화면이 없습니다', note: '업무 스킬의 참조 정책에 이 카드를 넣으면 그 스킬의 화면이 여기 뜹니다.' }} />}
     >
       <DetailNav list={{ to: '/plan/policies', label: '정책 카드' }} storageKey="policies" crumbs={[groupOf(policy), policy.title]} ids={policies.map((p) => p.id)} current={policy.id} toOf={(x) => `/plan/policies/${x}`} />
       <PageHead

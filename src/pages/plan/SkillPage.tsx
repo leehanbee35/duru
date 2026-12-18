@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { TaskPlanSide, Workspace } from '../../components/Layout';
+import { LivePreview } from '../../components/LivePreview';
 import { AiPanel, Button, ConfirmControl, Field, FieldArea, LinkList, ListEditor, PageDetail, PageHead } from '../../components/ui';
 import { useProject } from '../../store/ProjectContext';
 import type { Skill } from '../../data/project';
@@ -21,8 +22,8 @@ export default function SkillPage() {
   const groupOf = (x: Skill) => scenarios.find((sc) => sc.id === x.scenarioId)?.domain ?? '기타';
   if (!id) {
     return (
-      <Workspace side={<TaskPlanSide />}>
-        <PageHead title="업무 스킬" meta={`${skills.length}개 · 시나리오 하나에 스킬 하나. 에이전트가 화면을 조립하는 절차`} />
+      <Workspace side={<TaskPlanSide />} aside={<LivePreview empty={{ title: '항목을 고르면 그 화면이 여기 뜹니다' }} />}>
+        <PageHead title="업무 스킬" meta={`업무 스킬 ${skills.length}`} />
         <AssetList
           storageKey="skills"
           groupOrder={identity.domains}
@@ -57,7 +58,7 @@ export default function SkillPage() {
       <div className="panel">
         <h3>언제 쓰나</h3>
         <FieldArea value={skill.when} rows={2} onChange={(v) => patch((x) => ({ ...x, when: v }))} />
-        <p className="hint">에이전트가 이 문장만 보고 스킬을 고릅니다. 비슷한 스킬과의 경계를 함께 적어 주십시오.</p>
+        <p className="hint">에이전트가 이 문장만 보고 스킬을 고릅니다. 비슷한 스킬과의 경계를 함께 적습니다.</p>
       </div>
 
       <div className="panel">

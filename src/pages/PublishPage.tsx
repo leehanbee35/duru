@@ -149,7 +149,7 @@ function CatalogTab() {
                 <td className="fit"><strong>{c.name}</strong></td>
                 <td className="fit">{d ? <Link to={`/design?tab=컴포넌트&cmp=${d.id}`}>{d.name}</Link> : <Tag tone="warn">디자인에 없음</Tag>}</td>
                 <td className="mono" style={{ fontSize: 12 }}>{(DOMAIN_PROPS[c.name] ?? []).join(' · ') || '—'}</td>
-                <td>{used.length ? <div className="chip-row">{used.map((s) => <Link key={s.id} to={`/page/screens/${s.id}`} className="pill">{s.title}</Link>)}</div> : <span className="legend">—</span>}</td>
+                <td>{used.length ? <div className="chip-row">{used.map((s) => <span key={s.id} className="pill">{s.title}</span>)}</div> : <span className="legend">—</span>}</td>
               </tr>
             );
           })}
@@ -223,8 +223,8 @@ function PackageTab({ allOk, remaining }: { allOk: boolean; remaining: number })
   const items = [
     { key: 'skills', name: '스킬', count: skills.length, format: 'SKILL.md (frontmatter + 절차)', to: '/plan/skills', text: skills.map((s) => skillMarkdown(s, scenarios.find((x) => x.id === s.scenarioId))).join('\n\n---\n\n') },
     { key: 'policies', name: '정책 카드', count: policies.length, format: 'Markdown + 의사결정표', to: '/plan/policies', text: policies.map(policyMarkdown).join('\n\n---\n\n') },
-    { key: 'screens', name: '화면 (A2UI JSON + 정의)', count: screens.filter((s) => s.a2ui).length, format: 'JSON (A2UI v1.0) + Markdown', to: '/page/screens', text: screens.filter((s) => s.a2ui).map((s) => `// ${s.id} · ${s.title}\n${pretty(s.a2ui!.messages)}\n\n${screenSpecMarkdown(s)}`).join('\n\n---\n\n') },
-    { key: 'entities', name: '엔티티', count: entities.length, format: 'Markdown + JSON', to: '/plan/entities', text: entities.map(entityMarkdown).join('\n\n---\n\n') },
+    { key: 'screens', name: '조립 결과 (A2UI JSON)', count: screens.filter((s) => s.a2ui).length, format: 'JSON (A2UI v1.0) + Markdown', to: '/plan/scenarios', text: screens.filter((s) => s.a2ui).map((s) => `// ${s.id} · ${s.title}\n${pretty(s.a2ui!.messages)}\n\n${screenSpecMarkdown(s)}`).join('\n\n---\n\n') },
+    { key: 'entities', name: '엔티티', count: entities.length, format: 'Markdown + JSON', to: '/plan/entities', text: entities.map((e) => entityMarkdown(e, { scenarios, skills, policies })).join('\n\n---\n\n') },
     { key: 'catalog', name: 'A2UI 카탈로그', count: DOMAIN_COMPONENTS.length, format: 'catalog.json (A2UI v1.0)', to: '/design?tab=컴포넌트', text: pretty(catalogDocument()) },
     { key: 'components', name: '코드 컴포넌트', count: DOMAIN_COMPONENTS.length, format: 'React (@a2ui/react createComponentImplementation)', to: '/publish?tab=컴포넌트', text: DOMAIN_COMPONENTS.map((c) => `export const ${c.name} = createComponentImplementation(${c.name}Api, …)`).join('\n') },
     { key: 'tokens', name: '디자인 토큰', count: tokens.color.length + tokens.space.length + tokens.radius.length + tokens.type.length, format: 'tokens.css + tokens.json', to: '/publish?tab=토큰', text: `${tokensCss(tokens)}\n\n/* tokens.json */\n${tokensJson(tokens)}` },

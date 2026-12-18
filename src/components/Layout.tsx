@@ -160,7 +160,7 @@ export function TaskPlanSide() {
         items={[
           { to: '/plan/base', label: '베이스' },
           { to: '/plan/scenarios', label: '시나리오 맵', dot: has('scenario') },
-          { to: '/plan/entities', label: '엔티티 (업무 대상)', dot: has('entity') },
+          { to: '/plan/entities', label: '엔티티', dot: has('entity') },
           { to: '/plan/policies', label: '정책 카드', dot: has('policy') },
           { to: '/plan/permissions', label: '권한 매트릭스' },
           { to: '/plan/skills', label: '업무 스킬', dot: has('skill') },

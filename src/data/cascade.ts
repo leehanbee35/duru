@@ -30,9 +30,6 @@ export function entityStub(domain: string, version: string): Entity {
     states: [],
     displayRules: [],
     history: [{ version, note: `베이스 핵심 업무 영역 "${domain}"에서 생성`, date: new Date().toISOString().slice(0, 10) }],
-    component: { name: '미정' },
-    skills: [],
-    policies: [],
     review: { origin: 'agent' },
   };
 }

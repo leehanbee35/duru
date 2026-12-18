@@ -18,7 +18,7 @@ export default function HistoryPage() {
               <td className="fit"><strong>{h.version}</strong>{i === 0 && <span className="pill muted" style={{ marginLeft: 8 }}>현재</span>}</td>
               <td className="fit">{h.at}</td>
               <td className="fit">{h.by ?? saved.identity.fixedBy}</td>
-              <td>{h.changed.join(' · ')}</td>
+              <td>{h.details?.length ? h.details.map((d) => <div key={d}>{d}</div>) : h.changed.join(' · ')}</td>
             </tr>
           ))}
         </tbody>

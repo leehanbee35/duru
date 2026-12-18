@@ -112,7 +112,7 @@ export function EvalRunner({ caseId, onClose }: { caseId: string; onClose?: () =
         <div>
           <h4>에이전트 ↔ 렌더러 메시지</h4>
           <div className="event-log">
-            {log.length === 0 && <div className="legend">카드의 버튼을 눌러 보십시오. 액션이 에이전트로 올라가고 확인 패널이 끼어드는 왕복이 여기 쌓입니다.</div>}
+            {log.length === 0 && <div className="legend">카드의 버튼을 누르면 액션이 에이전트로 올라가고 확인 패널이 끼어드는 왕복이 여기 쌓입니다.</div>}
             {log.slice().reverse().map((e, i) => (
               <div key={i} className={`ev ${e.dir}`}>
                 <span className="n">{e.dir === 'in' ? '← 에이전트' : '→ 렌더러'} · {e.name}</span>

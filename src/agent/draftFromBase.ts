@@ -8,8 +8,8 @@
 import type { Entity, EvalCase, Identity, PermissionRow, Policy, Scenario, Screen, Skill } from '../data/project';
 import { IDENTITY_FIELDS } from '../data/project';
 import { codeOf } from '../data/cascade';
-import { composeScreen } from './composeScreen';
 import { genericKnowledge, knowledgeFor } from './domainKnowledge';
+import { draftSkillForScenario } from './draftSkill';
 
 export interface DomainDraft { entity: Entity; scenarios: Scenario[]; screens: Screen[]; policies: Policy[]; skills: Skill[]; evals: EvalCase[] }
 
@@ -33,13 +33,11 @@ export function draftDomain(domain: string, identity: Identity, version: string)
     status: '초안',
     fields: know.fields.map((f) => ({ ...f })),
     states: know.states.map((st) => ({ key: st.key, label: st.label, actions: st.actions.map((a) => ({ label: a.label, role: roleOf(a.role) })), after: st.after, from: st.from })),
-    displayRules: [...know.displayRules, `날짜는 ${identity.locale} 형식`],
+    displayRules: [], // 아래에서 항목 · 상태로부터 뽑는다
     history: [{ version, note: basis, date: today }],
-    component: { name: 'Card' },
-    skills: [],
-    policies: [],
     review: agent,
   };
+  entity.displayRules = deriveDisplayRules(entity, { locale: identity.locale });
 
   const scenarios: Scenario[] = [
     { id: `SCN-${code}-001`, title: `${domain} 현황 조회`, domain, roles: [r0, r1].filter((r, i, a) => a.indexOf(r) === i), utterances: [`이번 달 ${domain} 현황 정리해줘`, `처리 안 된 ${domain} 건만 보여줘`, `오늘 마감인 ${domain} 있어?`, `내 담당 ${domain} 어디까지 갔어?`], status: '초안', entityId, evalCount: 0, review: agent },
@@ -119,10 +117,11 @@ export function draftDomain(domain: string, identity: Identity, version: string)
     { id: `EV-${code}-02`, scenarioId: `SCN-${code}-001`, utterance: `처리 안 된 ${domain} 있어?`, condition: `${r0} · 대기 0건`, expect: 'EmptyState 하나, 요약 숫자 없음', result: '실행 전' },
   ];
   scenarios[0].skillId = skills[0].id;
-  entity.skills = [skills[0].id];
-  entity.policies = [policies[0].id];
-  // 화면도 에이전트가 바로 쓴다. 사람은 미리보기에서 보고 고치고 확정한다.
-  for (const s of screens) s.a2ui = composeScreen(s, { entities: [entity], skills, scenarios, policies });
+  // 나머지 시나리오도 스킬 · 평가 없이 남기지 않는다
+  for (const s of scenarios.slice(1)) {
+    const d = draftSkillForScenario(s, { entity, policyIds: [policies[0].id], existingIds: skills.map((k) => k.id) });
+    skills.push(d.skill); evals.push(...d.evals); s.skillId = d.skill.id; s.evalCount = d.evals.length;
+  }
   return { entity, scenarios, screens, policies, skills, evals };
 }
 

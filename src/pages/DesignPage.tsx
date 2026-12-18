@@ -322,14 +322,14 @@ function ComponentProps({ c, onChange, onRemove, allTokens, components, skills, 
         {c.uses.length === 0 && <tr><td colSpan={2} className="legend">없음</td></tr>}
       </tbody></table>
 
-      <div className="comp-sub-head"><strong>쓰이는 곳</strong><span className="legend">스킬 · 화면에서 자동 집계</span></div>
+      <div className="comp-sub-head"><strong>쓰이는 곳</strong><span className="legend">스킬 · 조립 결과에서 자동 집계</span></div>
       <table className="table compact"><tbody>
         <tr><td>업무 스킬</td><td className="num">{usedBySkills.length}</td><td>{usedBySkills.map((s) => <Link key={s.id} to={`/plan/skills/${s.id}`} className="mono">{s.id}</Link>)}{usedBySkills.length === 0 && <span className="legend">—</span>}</td></tr>
-        <tr><td>화면</td><td className="num">{usedByScreens.length}</td><td>{usedByScreens.map((s) => <Link key={s.id} to={`/page/screens/${s.id}`}>{s.title}</Link>)}{usedByScreens.length === 0 && <span className="legend">—</span>}</td></tr>
+        <tr><td>조립 결과</td><td className="num">{usedByScreens.length}</td><td>{usedByScreens.map((s) => <span key={s.id}>{s.title}</span>)}{usedByScreens.length === 0 && <span className="legend">—</span>}</td></tr>
         <tr><td>공통 패턴</td><td className="num">{usedByPatterns.length}</td><td>{usedByPatterns.join(', ') || <span className="legend">—</span>}</td></tr>
         <tr><td>컴포넌트</td><td className="num">{usedByComponents.length}</td><td>{usedByComponents.map((x) => <Link key={x.id} to={`/design?tab=컴포넌트&cmp=${x.id}`}>{x.name}</Link>)}{usedByComponents.length === 0 && <span className="legend">—</span>}</td></tr>
       </tbody></table>
-      {usedBySkills.length === 0 && usedByScreens.length === 0 && <div className="legend">아직 어떤 스킬 · 화면도 이 컴포넌트를 쓰지 않습니다. 스킬 절차 단계의 값이나 화면 영역 구성에 코드명 <span className="mono">{c.key}</span>을 쓰면 여기에 집계됩니다.</div>}
+      {usedBySkills.length === 0 && usedByScreens.length === 0 && <div className="legend">아직 어떤 스킬 · 조립 결과도 이 컴포넌트를 쓰지 않습니다. 스킬 절차 단계의 값이나 화면 영역 구성에 코드명 <span className="mono">{c.key}</span>을 쓰면 여기에 집계됩니다.</div>}
 
       <SourceModal title={`코드 · ${c.name} (${c.key})`} open={showCode} onClose={() => setShowCode(false)} sources={[
         { label: '컴포넌트 명세 (JSON)', text: JSON.stringify({ ...c, catalog, usedBy: { skills: usedBySkills.map((s) => s.id), screens: usedByScreens.map((s) => s.id) } }, null, 2) },

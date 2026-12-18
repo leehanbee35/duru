@@ -37,7 +37,9 @@
 
 /* a2ui 기본 카탈로그 변수 덮어쓰기 (토큰과 동기화) */
 .a2ui-host { --a2ui-color-primary: var(--color-primary); --a2ui-color-on-primary: var(--color-on-primary); --a2ui-color-surface: var(--color-surface); --a2ui-color-on-surface: var(--color-primary); --a2ui-color-background: var(--color-surface-muted); --a2ui-color-on-background: var(--color-primary); --a2ui-color-outline: var(--color-border-input); --a2ui-font-family: var(--font-sans); --a2ui-spacing-m: 8px; }
-.a2ui-host a2ui-column, .a2ui-host a2ui-row { gap: 12px; }
+.a2ui-host a2ui-column, .a2ui-host a2ui-row { gap: var(--space-3, 12px); }
+/* 기본 카탈로그 List 는 왼쪽 들여쓰기(--a2ui-spacing-l)와 8px 간격이 기본값이다. 토큰에 맞춰 들여쓰기 없이, 컬럼과 같은 간격으로 */
+.a2ui-host { --a2ui-list-padding: 0; --a2ui-list-gap: var(--space-3, 12px); }
 .a2-fields { padding: 16px 20px; border: 1px solid var(--color-border); border-radius: var(--radius-m); background: var(--color-surface); }
 .a2-fields .t { font-weight: 700; margin-bottom: 10px; }
 .a2-fields dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }

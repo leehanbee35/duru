@@ -83,12 +83,14 @@ export function InfoBox({ k, v }: { k: ReactNode; v: ReactNode }) {
 }
 
 export function AiPanel({
-  id, eyebrow, message, primary = '추가', secondary = '무시', onPrimary, onSecondary, resolved, link,
+  id, eyebrow, message, primary = '추가', secondary = '무시', onPrimary, onSecondary, resolved, link, floating,
 }: {
-  id?: string; eyebrow: string; message: ReactNode; primary?: string; secondary?: string; onPrimary?: () => void; onSecondary?: () => void; resolved?: '추가' | '무시'; link?: { to: string; label: string };
+  /** 본문 흐름이 아니라 작업 영역 우측 상단에 떠 있는 팝업. 처리되면 사라진다 */
+  floating?: boolean; id?: string; eyebrow: string; message: ReactNode; primary?: string; secondary?: string; onPrimary?: () => void; onSecondary?: () => void; resolved?: '추가' | '무시'; link?: { to: string; label: string };
 }) {
+  if (floating && resolved) return null;
   return (
-    <div className={`ai-panel${resolved ? ' resolved' : ''}`} data-id={id}>
+    <div className={`ai-panel${resolved ? ' resolved' : ''}${floating ? ' floating' : ''}`} data-id={id} role={floating ? 'dialog' : undefined} aria-label={floating ? eyebrow : undefined}>
       <div className="k">{eyebrow}</div>
       <div className="m">{message}</div>
       {link && (
@@ -229,8 +231,10 @@ export function ItemStrip({ title, items, add }: { title?: ReactNode; items: { t
 }
 
 /* ───── 편집 입력. 수정 가능한 값은 전부 이걸로 보여준다 ───── */
-export function Field({ value, onChange, placeholder, mono, size, width, title, type, inline }: {
+export function Field({ value, onChange, placeholder, mono, size, width, title, type, inline, invalid }: {
   value: string; onChange: (v: string) => void; placeholder?: string; mono?: boolean; size?: 'title' | 'sm'; width?: number | string; title?: string; type?: 'text' | 'number' | 'date';
+  /** 값이 잘못됨(중복 등): 빨간 테두리. title 에 이유를 넣는다 */
+  invalid?: boolean;
   /** 문장 속에 끼워 넣는 입력. 글자 수만큼만 넓어진다. */
   inline?: boolean;
 }) {
@@ -241,10 +245,11 @@ export function Field({ value, onChange, placeholder, mono, size, width, title, 
     <input
       type={type ?? 'text'}
       readOnly={ro}
-      className={['field', mono ? 'mono' : '', size ? size : '', inline ? 'inline' : '', ro ? 'ro' : ''].filter(Boolean).join(' ')}
+      className={['field', mono ? 'mono' : '', size ? size : '', inline ? 'inline' : '', ro ? 'ro' : '', invalid ? 'invalid' : ''].filter(Boolean).join(' ')}
       value={value}
       placeholder={placeholder}
       title={title}
+      aria-invalid={invalid || undefined}
       style={width !== undefined ? { width } : inlineWidth ? { width: inlineWidth } : undefined}
       onChange={(e) => onChange(e.target.value)}
     />

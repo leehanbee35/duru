@@ -26,6 +26,33 @@ const updated = f('updatedAt', '최근 변경', 'datetime', true, '시스템 기
 
 export const DOMAIN_KNOWLEDGE: DomainKnowledge[] = [
   {
+    match: ['결재', '승인', '지출 결의', '품의'],
+    fields: [
+      sys('id', '결재 번호'),
+      f('title', '제목', 'string', true, '최대 40자'),
+      f('amount', '금액', 'money', true, '천 단위 쉼표, 0 이상'),
+      f('requester', '요청자', 'user', true, '이름 + 부서'),
+      f('dueDate', '마감일', 'date', false, '없으면 "마감 없음"'),
+      f('budgetCode', '예산 코드', 'string', false, '팀 예산 코드 · F-로 시작하면 재무 예산'),
+      f('status', '상태', 'enum', true, '대기 · 승인 · 반려 · 회수'),
+      updated,
+    ],
+    states: [
+      { key: 'pending', label: '대기', actions: [{ label: '승인 · 반려', role: 'r0' }, { label: '회수', role: 'r1' }], after: '' },
+      { key: 'approved', label: '승인', actions: [], after: '행동 없음', from: 'pending' },
+      { key: 'rejected', label: '반려', actions: [], after: '재상신 (요청자)', from: 'pending' },
+      { key: 'withdrawn', label: '회수', actions: [], after: '재상신 (요청자)', from: 'pending' },
+    ],
+    titleField: 'title',
+    examples: {
+      title: ['12월 영업팀 회식비', '보험금 지급 시스템 유지보수 계약', '신규 지점 임차 보증금', '고객 사은품 구매', '영업 차량 리스 갱신', '교육 교재 인쇄비'],
+      requester: ['김민수 · 영업1팀', '박지영 · IT기획팀', '이서연 · 총무팀', '최유진 · 마케팅팀', '정하늘 · 영업2팀', '박지훈 · 교육팀'],
+      budgetCode: ['S-2026-11', 'IT-2026-03', 'G-2026-07', 'M-2026-02', 'S-2026-12', 'E-2026-01'],
+    },
+    displayRules: ['마감 2일 이내는 "마감 임박" 배지와 함께 강조', '금액 1천만 원 초과는 "재무 검토 필요" 배지', '5건 넘으면 요약 숫자(MetricCard)를 목록보다 먼저'],
+    submitLabel: '상신',
+  },
+  {
     match: ['일정', '미팅', '약속', '방문'],
     fields: [
       sys('id', '일정 번호'),

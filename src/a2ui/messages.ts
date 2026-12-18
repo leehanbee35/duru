@@ -14,7 +14,7 @@ export interface ApprovalItem {
   amount: number;
   requester: string;
   dueDate?: string;
-  status: '대기' | '승인' | '반려' | '회수' | '재무 검토 중';
+  status: string;
   budgetCode?: string;
 }
 
@@ -29,6 +29,16 @@ export interface InboxOptions {
   today?: string;
   /** 스킬에 0건 처리 단계가 있을 때만 EmptyState를 보낸다 (없으면 빈 화면) */
   emptyState?: boolean;
+  /** 엔티티 · 정책에서 온 라벨과 기준. 없으면 결재 기본값 */
+  labels?: { entity?: string; pending?: string; dueSoon?: string; finance?: string };
+  /** "마감 N일 이내" 기준 일수 */
+  dueSoonDays?: number;
+  /** 목록에 나가는 상태(기본 필터) · 상태 필터 보기 */
+  pendingStatus?: string;
+  statusOptions?: { label: string; value: string }[];
+  /** 역할별 행동 가능 여부. 없으면 승인권자 · 요청자 기본값 */
+  canDecide?: boolean;
+  canWithdraw?: boolean;
 }
 
 export type { A2uiMessage } from '../runtime/Renderer';
@@ -45,15 +55,16 @@ function daysUntil(due: string | undefined, today: string) {
 export function deriveApprovalRows(opts: InboxOptions) {
   const threshold = opts.financeThreshold ?? 10_000_000;
   const today = opts.today ?? '2026-12-15';
-  const canDecide = opts.role === '승인권자';
-  const canWithdraw = opts.role === '요청자';
+  const canDecide = opts.canDecide ?? opts.role === '승인권자';
+  const canWithdraw = opts.canWithdraw ?? opts.role === '요청자';
+  const dueSoonDays = opts.dueSoonDays ?? 2;
   return [...opts.items]
     .map((it) => {
       const d = daysUntil(it.dueDate, today);
       const needsFinanceReview = it.amount > threshold && !(it.budgetCode ?? '').startsWith('F-');
       return {
         ...it,
-        dueSoon: d <= 2,
+        dueSoon: d <= dueSoonDays,
         needsFinanceReview,
         canDecide,
         canWithdraw,
@@ -66,7 +77,7 @@ export function deriveApprovalRows(opts: InboxOptions) {
 
 /** 결재함 목록에 실제로 나가는 행: 기본 필터(상태 = 대기)를 적용한 것. 에이전트의 인덱스 기준도 이 목록이다. */
 export function inboxRows(opts: InboxOptions) {
-  return deriveApprovalRows(opts).filter((r) => r.status === '대기');
+  return deriveApprovalRows(opts).filter((r) => r.status === (opts.pendingStatus ?? '대기'));
 }
 
 /** 결재함(SCR-APV-001) 화면 메시지 묶음. 에이전트가 쓴 화면 JSON의 예시이자 평가 실행의 기준 화면 */
@@ -76,6 +87,8 @@ export function buildInboxMessages(opts: InboxOptions): A2uiMessage[] {
   const pending = rows;
   const summaryFirst = pending.length >= (opts.summaryMinCount ?? 5);
   const empty = pending.length === 0;
+  const L = { entity: '결재', pending: '승인 대기', dueSoon: `마감 ${opts.dueSoonDays ?? 2}일 이내`, finance: '재무 검토 필요', ...opts.labels };
+  const statusOptions = opts.statusOptions ?? [{ label: '대기', value: 'pending' }, { label: '전체', value: 'all' }];
 
   const summary = {
     pending: pending.length,
@@ -93,9 +106,9 @@ export function buildInboxMessages(opts: InboxOptions): A2uiMessage[] {
   const components: Record<string, unknown>[] = [
     { id: 'root', component: 'Column', children },
     { id: 'summary', component: 'Row', children: ['m_pending', 'm_due', 'm_finance'] },
-    { id: 'm_pending', component: 'MetricCard', label: '승인 대기', value: { '@path': '/summary/pending' }, emphasis: true },
-    { id: 'm_due', component: 'MetricCard', label: '마감 2일 이내', value: { '@path': '/summary/dueSoon' } },
-    { id: 'm_finance', component: 'MetricCard', label: '재무 검토 필요', value: { '@path': '/summary/financeReview' } },
+    { id: 'm_pending', component: 'MetricCard', label: L.pending, value: { '@path': '/summary/pending' }, emphasis: true },
+    { id: 'm_due', component: 'MetricCard', label: L.dueSoon, value: { '@path': '/summary/dueSoon' } },
+    { id: 'm_finance', component: 'MetricCard', label: L.finance, value: { '@path': '/summary/financeReview' } },
     { id: 'filters', component: 'Row', children: ['f_period', 'f_status'] },
     {
       id: 'f_period', component: 'FilterBar', label: '기간',
@@ -105,7 +118,7 @@ export function buildInboxMessages(opts: InboxOptions): A2uiMessage[] {
     },
     {
       id: 'f_status', component: 'FilterBar', label: '상태',
-      options: [{ label: '대기', value: 'pending' }, { label: '전체', value: 'all' }],
+      options: statusOptions,
       value: { '@path': '/filters/status' },
       action: { event: { name: 'change_filter', context: { status: { '@path': '/filters/status' } } } },
     },
@@ -122,7 +135,7 @@ export function buildInboxMessages(opts: InboxOptions): A2uiMessage[] {
       onFinanceReview: { event: { name: 'request_finance_review', context: { id: { '@path': 'id' }, amount: { '@path': 'amount' } } } },
       onWithdraw: { event: { name: 'withdraw', context: { id: { '@path': 'id' } } } },
     },
-    { id: 'empty', component: 'EmptyState', title: '처리할 결재가 없어요', description: '이번 주 승인 대기 건이 0건입니다. 기간을 바꾸면 지난 결재를 볼 수 있어요.' },
+    { id: 'empty', component: 'EmptyState', title: `처리할 ${L.entity}가 없어요`, description: `이번 주 ${L.pending} 건이 0건입니다. 기간을 바꾸면 지난 ${L.entity}를 볼 수 있어요.` },
   ];
 
   return [
@@ -135,7 +148,7 @@ export function buildInboxMessages(opts: InboxOptions): A2uiMessage[] {
         path: '/',
         value: {
           summary,
-          filters: { period: 'week', status: 'pending' },
+          filters: { period: 'week', status: statusOptions[0]?.value ?? 'pending' },
           approvals: rows.map((r) => ({ ...r, dueDate: r.dueDate ?? '' })),
         },
       },

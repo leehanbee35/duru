@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { Button } from './ui';
 import { useProject } from '../store/ProjectContext';
 import { A2uiPreview } from '../a2ui/A2uiPreview';
 import { previewOptions, resolvePreviewCase, screenForCase, type A2uiMessage } from '../a2ui/messages';
-import { REVIEW_LABEL, reviewDot } from '../data/project';
+import { composeScreen } from '../agent/composeScreen';
 
 /**
  * 전 페이지 공통 우측 패널.
@@ -17,10 +18,11 @@ import { REVIEW_LABEL, reviewDot } from '../data/project';
 /** 미리보기 DOM 클래스 → 컴포넌트 코드명 (앞에 있는 것이 우선) */
 const CLASS_TO_KEY: [string, string][] = [['a2-record', 'RecordCard'], ['a2-approval', 'ApprovalCard'], ['a2-metric', 'MetricCard'], ['a2-filter', 'FilterBar'], ['a2-fields', 'FieldList'], ['a2-empty', 'EmptyState'], ['a2-confirm', 'ConfirmPanel'], ['a2-notice', 'Notice']];
 
-export function LivePreview() {
+/** empty: 고른 발화가 없을 때 페이지가 대신 띄울 안내 (예: 시나리오가 없는 공통 엔티티) */
+export function LivePreview({ empty }: { empty?: { title: string; note?: string } } = {}) {
   const {
-    version, dirty, history, previewCaseId, setPreviewCase, previewScreenId, components, permissions,
-    entities, policies, skills, screens, scenarios, evals, agentBusy, composeScreens, confirmItem,
+    version, history, previewCaseId, setPreviewCase, previewScreenId, components, permissions,
+    entities, policies, skills, screens, scenarios, evals,
   } = useProject();
   const [inspect, setInspect] = useState<{ key: string; x: number; y: number } | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -28,20 +30,17 @@ export function LivePreview() {
 
   const current = useMemo(() => resolvePreviewCase(previewCaseId, scenarios, evals), [previewCaseId, scenarios, evals]);
   const screen = useMemo(() => (previewScreenId ? screens.find((s) => s.id === previewScreenId) ?? null : current ? screenForCase(current, scenarios, screens) : null), [previewScreenId, current, scenarios, screens]);
-  const a2ui = screen?.a2ui;
+  // 같은 자리라도 고른 발화 · 역할 · 조건에 맞춰 그 자리에서 다시 조립한다 (정의 안 된 자리는 조립하지 않음)
+  const a2ui = useMemo(
+    () => (screen?.a2ui && current ? composeScreen(screen, { entities, skills, scenarios, policies }, { role: current.role, utterance: current.utterance, condition: current.label }) : undefined),
+    [screen, current, entities, skills, scenarios, policies],
+  );
   const messages = useMemo(() => (a2ui?.messages ?? []) as A2uiMessage[], [a2ui]);
-  const renderKey = `${screen?.id ?? ''}-${a2ui?.at ?? ''}-${version}`;
+  // 자산이 바뀌면 메시지가 바뀐다 → 키가 바뀌어 다시 그린다
+  const renderKey = useMemo(() => { const j = JSON.stringify(messages); let h = 0; for (let i = 0; i < j.length; i++) h = (h * 31 + j.charCodeAt(i)) >>> 0; return `${screen?.id ?? ''}-${h}`; }, [messages, screen?.id]);
   const financePolicy = policies.find((p) => p.id === 'POL-APPROVAL-001');
 
-  // 화면이 없을 때: 에이전트가 무엇을 읽고 쓸지 미리 보여준다
-  const entity = screen ? entities.find((e) => screen.entities.includes(e.name)) : undefined;
   const scenario = scenarios.find((s) => s.id === current?.scenarioId);
-  const skill = skills.find((s) => s.scenarioId === scenario?.id);
-  const basisPreview = [
-    scenario ? `시나리오 ${scenario.title} · 발화 ${scenario.utterances.length}개` : null,
-    entity ? `엔티티 ${entity.name} · 항목 ${entity.fields.length}개 · 상태 ${entity.states.length}개` : '엔티티 없음 · 공통 패턴으로 그립니다',
-    skill ? `스킬 ${skill.id} · 절차 ${skill.steps.length}단계` : '스킬 없음 · 조회만 되는 화면이 됩니다',
-  ].filter(Boolean) as string[];
 
   /* ── 인스펙터: 화면 속 컴포넌트 클릭 ── */
   const clearMark = () => { markedRef.current?.classList.remove('inspected'); markedRef.current = null; };
@@ -68,20 +67,19 @@ export function LivePreview() {
       <div className="live-preview" ref={hostRef}>
         <div className="live-head"><h4>라이브 미리보기</h4><span className="legend">{version} 기준</span></div>
         <div className="live-empty">
-          <strong>아직 고른 화면이 없습니다</strong>
+          <strong>{empty?.title ?? '아직 고른 화면이 없습니다'}</strong>
+          {empty?.note && <span>{empty.note}</span>}
         </div>
       </div>
     );
   }
 
-  const dot = reviewDot(screen?.review);
   return (
     <div className="live-preview" ref={hostRef}>
       <div className="live-head">
         <h4>라이브 미리보기</h4>
         <span className="legend">{version} 기준</span>
       </div>
-      {dirty && <div className="live-dirty"><span>저장 안 된 변경이 있습니다. 우측 아래 "반영하기"로 저장합니다.</span></div>}
 
       <select className="textbox" value={current.id} onChange={(e) => setPreviewCase(e.target.value)} aria-label="발화 예시">
         {previewOptions(current, scenarios, evals).map((c) => <option key={c.id} value={c.id}>{c.utterance} ({c.label})</option>)}
@@ -89,46 +87,21 @@ export function LivePreview() {
 
       {!screen && (
         <div className="live-empty">
-          <strong>이 시나리오에 연결된 화면이 없습니다</strong>
-          <span>영역 "{scenario?.domain ?? current.label}"에 화면 정의가 없습니다.</span>
-          <Link to="/page/screens">화면 정의 열기 →</Link>
-        </div>
-      )}
-
-      {screen && !a2ui && (
-        <div className="live-empty">
-          <strong>{screen.title} · {agentBusy ? '에이전트가 조립하는 중…' : '아직 화면이 없습니다'}</strong>
-          <span>에이전트가 아래를 읽고 화면(A2UI JSON)을 자동으로 씁니다. 보고 고치고 확정하면 실제 화면이 됩니다.</span>
-          <ul className="live-basis">{basisPreview.map((b) => <li key={b}>{b}</li>)}</ul>
-          <Button variant="primary" disabled={agentBusy} onClick={() => composeScreens([screen.id])}>{agentBusy ? '화면 만드는 중…' : 'AI로 화면 만들기'}</Button>
-          <Link to={`/page/screens/${screen.id}`} className="legend">화면 정의 열기 →</Link>
+          <strong>아직 조립할 자리가 없습니다</strong>
+          <span>영역 "{scenario?.domain ?? current.label}"을 베이스에 저장하면 에이전트가 조립 결과 자리를 만듭니다.</span>
         </div>
       )}
 
       {screen && a2ui && (
         <>
-          <div className="live-screen-head">
-            <span className={`pill ${dot}`}><span className={`dot ${dot}`} />{REVIEW_LABEL[dot]}</span>
-            <span className="legend">{screen.title} · {a2ui.by} 작성 · {a2ui.at}</span>
-            <span className="spacer" />
-            {dot !== 'confirmed' && <Button size="sm" variant="primary" onClick={() => confirmItem('screen', screen.id)}>확정</Button>}
-            <Button size="sm" disabled={agentBusy} onClick={() => composeScreens([screen.id])}>{agentBusy ? '만드는 중…' : 'AI로 다시 만들기'}</Button>
-          </div>
-
           <div className="mini-screen tall inspect" onClickCapture={onScreenClick}>
             <div className="mini-screen-inner">
-              {agentBusy ? <div className="legend" style={{ padding: 24 }}>에이전트가 자산을 읽고 화면을 쓰고 있습니다…</div> : <A2uiPreview key={renderKey} messages={messages} compact />}
+              <A2uiPreview key={renderKey} messages={messages} compact />
             </div>
           </div>
-          <div className="inspect-hint">화면 속 컴포넌트를 누르면 근거와 변경 이력이 뜹니다.</div>
-
-          <details className="live-basis-wrap">
-            <summary className="legend">무엇을 읽고 썼나 · {a2ui.basis.length}</summary>
-            <ul className="live-basis">{a2ui.basis.map((b) => <li key={b}>{b}</li>)}</ul>
-          </details>
 
           <div className="live-foot">
-            <Link to={`/page/screens/${screen.id}`} className="legend">화면 정의 · {screen.id} →</Link>
+            <span className="legend mono">조립 결과 · {screen.id}</span>
             <Link to={`/plan/evals?case=${current.id}`}><Button size="sm" view>크게 보기 · 판정</Button></Link>
           </div>
 
@@ -139,7 +112,7 @@ export function LivePreview() {
               y={inspect.y}
               role={current.role}
               onClose={closeInspect}
-              data={{ components, skills, screens, policies, entities, permissions, history, financeValue: financePolicy?.condition.value ?? '' }}
+              data={{ components, skills: skills.filter((k) => k.scenarioId === scenario?.id), policies, entities, scopeEntity: entities.find((e) => e.id === scenario?.entityId), permissions, history, financeValue: financePolicy?.condition.value ?? '' }}
             />
           )}
         </>
@@ -154,9 +127,10 @@ function InspectPopup({ cmpKey, x, y, role, onClose, data }: {
   data: {
     components: { id: string; name: string; key: string; entity?: string; tokens: string[] }[];
     skills: { id: string; steps: { text: string; tagValue?: string }[]; policies: string[] }[];
-    screens: { id: string; title: string; sections: { name: string; component: string }[] }[];
-    policies: { id: string; title: string }[];
-    entities: { id: string; name: string; displayRules: string[] }[];
+    policies: { id: string; title: string; apply?: { agentNotice: boolean; systemEnforce: boolean } }[];
+    entities: { id: string; name: string; displayRules: string[]; fields?: { id: string; label: string }[]; states?: { label: string; actions: { label: string }[] }[] }[];
+    /** 지금 보고 있는 시나리오의 엔티티 */
+    scopeEntity?: { id: string; name: string; fields: { id: string; label: string; type?: string; rule?: string }[]; states: { label: string; actions: { label: string }[] }[] };
     permissions: { role: string; act: string }[];
     history: { version: string; at: string; changed: string[] }[];
     financeValue: string;
@@ -164,7 +138,26 @@ function InspectPopup({ cmpKey, x, y, role, onClose, data }: {
 }) {
   const cmp = data.components.find((c) => c.key === cmpKey);
   const skillHits = data.skills.flatMap((s) => s.steps.filter((st) => (st.tagValue ?? '').includes(cmpKey) || st.text.includes(cmpKey) || (cmp && st.text.includes(cmp.name))).map((st) => ({ skill: s, step: st })));
-  const screenHits = data.screens.flatMap((s) => s.sections.filter((sec) => sec.component.includes(cmpKey)).map((sec) => ({ screen: s, section: sec })));
+  /* 에이전트 조립 규칙(composeScreen)이 이 컴포넌트를 왜 넣었는지. 스킬 단계가 지목하지 않은 것도 근거가 있다 */
+  const se = data.scopeEntity;
+  const noticePolicies = data.policies.filter((p) => p.apply?.agentNotice);
+  const firstAct = se?.states[0]?.actions[0] ?? se?.states.flatMap((st) => st.actions)[0];
+  const inputCount = se ? se.fields.filter((f) => !/^(id|.*Id|.*No|createdAt|updatedAt|status)$/.test(f.id)).length : 0;
+  const composeReason: ReactNode = (() => {
+    switch (cmpKey) {
+      case 'Notice': return noticePolicies.length
+        ? <>정책 {noticePolicies.map((p, i) => <span key={p.id}>{i > 0 && ', '}<Link to={`/plan/policies/${p.id}`}>{p.title}</Link></span>)}의 적용 방식이 "에이전트 안내"라서, 에이전트가 처리 전에 보이는 안내로 넣었습니다.</>
+        : null;
+      case 'ConfirmPanel': return se ? <>엔티티 <Link to={`/plan/entities/${se.id}`}>{se.name}</Link>의 액션 {firstAct ? `"${firstAct.label}"` : ''} 처리 전 확인 패널. {noticePolicies.length ? '정책 안내가 있어 "되돌릴 수 없음" 문구가 붙었습니다.' : ''}</> : null;
+      case 'MetricCard': return se ? <>목록 화면 조립 규칙: 엔티티 <Link to={`/plan/entities/${se.id}`}>{se.name}</Link>의 상태 {se.states.slice(0, 3).map((st) => st.label).join(' · ')}를 건수 요약으로 먼저 보여 줍니다.</> : null;
+      case 'FilterBar': return <>목록 화면 조립 규칙: 기간 · 상태 필터를 목록 위에 둡니다. 상태 선택지는 엔티티 상태에서 옵니다.</>;
+      case 'List': case 'RecordCard': case 'Card': case 'ApprovalCard': return se ? <>엔티티 <Link to={`/plan/entities/${se.id}`}>{se.name}</Link>의 화면 표시 규칙으로 한 건을 카드 한 장으로 그립니다.</> : null;
+      case 'EmptyState': return <>공통 패턴: 목록이 0건일 때 보이는 상태입니다.</>;
+      case 'FormPanel': return se ? <>엔티티 <Link to={`/plan/entities/${se.id}`}>{se.name}</Link>의 속성 중 시스템이 채우는 항목을 뺀 {inputCount}개로 입력 폼을 만들었습니다. 입력 필수(*) · 입력 규칙이 그대로 들어갑니다.</> : null;
+      case 'FieldList': return se ? <>엔티티 <Link to={`/plan/entities/${se.id}`}>{se.name}</Link>의 속성 전체를 상세 항목으로 나열합니다.</> : null;
+      default: return null;
+    }
+  })();
   const policyIds = new Set(skillHits.flatMap((h) => h.skill.policies));
   if (cmpKey === 'ApprovalCard' || cmpKey === 'Notice' || cmpKey === 'ConfirmPanel') policyIds.add('POL-APPROVAL-001');
   const policyHits = data.policies.filter((p) => policyIds.has(p.id));
@@ -184,8 +177,8 @@ function InspectPopup({ cmpKey, x, y, role, onClose, data }: {
       <h5>왜 이 자리에 나왔나</h5>
       <ul>
         {skillHits.map((h, i) => <li key={`s${i}`} className="hit">스킬 <Link to={`/plan/skills/${h.skill.id}`} className="mono">{h.skill.id}</Link> 단계 "{h.step.text}"</li>)}
-        {screenHits.map((h, i) => <li key={`c${i}`} className="hit">화면 <Link to={`/page/screens/${h.screen.id}`}>{h.screen.title}</Link> 영역 "{h.section.name}" ({h.section.component})</li>)}
-        {skillHits.length === 0 && screenHits.length === 0 && <li className="miss">이 컴포넌트를 지목한 스킬 단계 · 화면 영역이 없습니다. 공통 패턴 규칙으로 들어갔습니다.</li>}
+        {composeReason && <li className="hit">{composeReason}</li>}
+        {skillHits.length === 0 && !composeReason && <li className="miss">이 시나리오의 스킬 단계가 지목한 컴포넌트가 아닙니다. 공통 패턴 규칙으로 들어갔습니다.</li>}
       </ul>
 
       <h5>값과 상태를 정한 것</h5>

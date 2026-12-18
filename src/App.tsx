@@ -10,10 +10,6 @@ import PolicyPage from './pages/plan/PolicyPage';
 import PermissionPage from './pages/plan/PermissionPage';
 import SkillPage from './pages/plan/SkillPage';
 import EvalPage from './pages/plan/EvalPage';
-import SitemapPage from './pages/page/SitemapPage';
-import FlowPage from './pages/page/FlowPage';
-import ScreenDefPage from './pages/page/ScreenDefPage';
-import QaPage from './pages/page/QaPage';
 import DesignPage from './pages/DesignPage';
 import PublishPage from './pages/PublishPage';
 import HistoryPage from './pages/HistoryPage';
@@ -52,14 +48,8 @@ export const router = createBrowserRouter([
       { path: '/plan/skills/:id', element: <SkillPage /> },
       { path: '/plan/evals', element: <EvalPage /> },
 
-      /* 기획 · 페이지 단위 */
-      { path: '/page', element: <Navigate to="/page/sitemap" replace /> },
-      { path: '/page/sitemap', element: <SitemapPage /> },
-      { path: '/page/flows', element: <FlowPage /> },
-      { path: '/page/flows/:id', element: <FlowPage /> },
-      { path: '/page/screens', element: <ScreenDefPage /> },
-      { path: '/page/screens/:id', element: <ScreenDefPage /> },
-      { path: '/page/qa', element: <QaPage /> },
+      /* 화면은 자산이 아니라 시나리오의 조립 결과. 옛 /page 주소는 시나리오 맵으로 */
+      { path: '/page/*', element: <Navigate to="/plan/scenarios" replace /> },
 
       { path: '/design', element: <DesignPage /> },
       { path: '/publish', element: <PublishPage /> },

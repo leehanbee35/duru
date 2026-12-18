@@ -141,7 +141,7 @@ export function buildPackageFiles(x: PackageInput): PackageFile[] {
   add('CHANGELOG.md', ['# 변경 이력', '', ...x.history.map((h) => `- ${h.version} · ${h.at}${h.by ? ` · ${h.by}` : ''} — ${h.changed.join(', ')}`)].join('\n'));
   for (const s of x.skills) add(`skills/${s.id}/SKILL.md`, skillMarkdown(s, x.scenarios.find((sc) => sc.id === s.scenarioId)));
   for (const p of x.policies) add(`policies/${p.id}.md`, policyMarkdown(p));
-  for (const e of x.entities) { add(`entities/${e.id}.md`, entityMarkdown(e)); add(`entities/${e.id}.json`, entityJson(e)); }
+  for (const e of x.entities) { add(`entities/${e.id}.md`, entityMarkdown(e, x)); add(`entities/${e.id}.json`, entityJson(e, x)); }
   add('catalog/catalog.json', pretty(catalogDocument()));
   for (const s of x.screens) {
     add(`screens/${s.id}.md`, screenSpecMarkdown(s));
